@@ -11,7 +11,9 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 26. 11. 2026
+## Aktuální změny – 02. 12. 2026
+
+Složka `GitHub/playoff/Example` obsahuje `generate_robo_background.py`, který pro zadaný rok vytvoří PNG 1920 × 1080 px pro načtení jako pozadí v Playoff. Použijte například `py generate_robo_background.py 2027`; vzniklý soubor načtěte příkazem `Nastavení → Načíst pozadí`. Generátor zachová horní logo ROBO z předlohy, dole přidá menší logo s rokem v oranžové a s ozdobnou křivkou.
 
 Firmware `Arduino/matrix display/fw1.1` bezpečněji zpracovává UTF-8 a příliš dlouhé příkazy, přidává vybraná turecká písmena a převádí německé ß na SS. Nepodporované znaky včetně čínských se zobrazí jako otazník. Kontrola GitHub Actions ověřuje názvy vydání proti číslům verzí při vytvoření či úpravě vydání a při změnách hlavní větve.
 
