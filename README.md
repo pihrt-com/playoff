@@ -11,11 +11,11 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 02. 12. 2026
+## Aktuální změny – 06. 12. 2026
 
 Složka `GitHub/playoff/ROBO generátor pozadí` obsahuje samostatný program `ROBO_Generator.exe`, který po zadání roku vytvoří obrázek PNG 1920 × 1080 px s nápisem ROBO a rokem v dolní části. Obrázek načtěte v Playoff příkazem `Nastavení → Načíst pozadí`.
 
-Firmware `Arduino/matrix display/fw1.1` bezpečněji zpracovává UTF-8 a příliš dlouhé příkazy, přidává vybraná turecká písmena a převádí německé ß na SS. Nepodporované znaky včetně čínských se zobrazí jako otazník. Kontrola GitHub Actions ověřuje názvy vydání proti číslům verzí při vytvoření či úpravě vydání a při změnách hlavní větve.
+Firmware `Arduino/matrix display/fw1.2` pokrývá všechny znaky použité v názvech škol a jménech soutěžících v seznamu ROBO 2025 pro CZ, DE, HR, CHN, SK a TR. Oproti verzi 1.1 doplňuje chorvatské `Ć/ć`, slovenské `Ľ/ľ` a diakritiku v pevné části příkazu `FIX:`. Záznamy čínských týmů jsou ve zdrojovém seznamu zapsané latinkou. Kontrola GitHub Actions ověřuje názvy vydání proti číslům verzí při vytvoření či úpravě vydání a při změnách hlavní větve.
 
 V Playoff 1.0.43 lze kliknutím přejmenovat jednotlivá modrá záhlaví tabulek LAPS samostatně pro A a B. Změny se ukládají do nastavení i projektu a zobrazí se také v exportu PDF.
 

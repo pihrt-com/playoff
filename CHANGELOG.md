@@ -1,5 +1,10 @@
 # Historie změn
 
+## Firmware maticového panelu 1.2 – 06. 12. 2026
+
+- Doplněno vykreslení chorvatských znaků `Ć/ć` a slovenských `Ľ/ľ`; firmware nyní pokrývá všechny znaky ze seznamu škol a soutěžících ROBO 2025 pro CZ, DE, HR, CHN, SK a TR.
+- Diakritika se vykresluje také v pevné části příkazu `FIX:`.
+
 ## 1.0.43 – 26. 11. 2026
 
 - Modrá záhlaví tabulek LAPS lze přejmenovat kliknutím, každé samostatně pro dráhu A a B. Názvy se ukládají v nastavení a projektu a používají se i v PDF exportu.
