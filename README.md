@@ -15,7 +15,9 @@ Import pro předkolo používá výsledky soutěžního systému [ROBO](https://
 
 Kontrola aktualizace při spuštění nyní probíhá na pozadí bez hlášení, pokud je aplikace aktuální nebo není dostupný internet. Ruční položka `Nastavení → Kontrola aktualizace` nadále zobrazí výsledek a případnou chybu připojení.
 
-Přepnutí PLAYOFF/LAPS s připojenou bránou nyní spustí potvrzovanou synchronizaci. Indikátor GATE je během ní žlutý a START nelze odeslat, dokud brána nepotvrdí nový režim. Nastavení panelů se ukládá ihned; obnova jednotlivých Arduino panelů pokračuje na pozadí, aby okno nezůstalo neovladatelné.
+Přepnutí PLAYOFF/LAPS s připojenou bránou nyní spustí potvrzovanou synchronizaci. Indikátor GATE je během ní žlutý a START nelze odeslat, dokud brána nepotvrdí nový režim. Nastavení panelů i samostatný TEST ID-1 až TEST ID-4 probíhají na pozadí; tlačítko testu ukazuje průběh a po dokončení se výsledek objeví v horní liště a Debugu.
+
+Hlavní okno i USB dialog se přizpůsobují dostupné pracovní ploše. Rozsáhlý USB dialog má při menší výšce svislý posuvník, takže jsou dostupná všechna zařízení i tlačítka na notebooku nebo projektoru s nižším rozlišením.
 
 Nabídka Nastavení obsahuje průvodce `Příprava soutěže…` pro vytvoření pavouka, pojmenování týmů, ověření USB zařízení, potvrzený zkušební START a uložení konfigurace. Akce `Smazat jen obsah` a `Vymazat všechno` vyžadují potvrzení. Stav `EDITACE UZAMČENA` v horní liště vysvětluje, že jsou chráněny přímé úpravy pavouka, postupů, výsledků a záhlaví, zatímco USB, LAPS, ukládání a export zůstávají dostupné.
 

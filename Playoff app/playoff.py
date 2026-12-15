@@ -4074,10 +4074,33 @@ class PlayoffApp:
         dlg.title("USB spojení a panely")
         dlg.transient(self.root)
         dlg.grab_set()
-        dlg.geometry("1080x800")
+        screen_w = dlg.winfo_screenwidth()
+        screen_h = dlg.winfo_screenheight()
+        dialog_w = min(1080, max(680, screen_w - 40))
+        dialog_h = min(800, max(440, screen_h - 80))
+        dialog_x = max(0, (screen_w - dialog_w) // 2)
+        dialog_y = max(0, (screen_h - dialog_h) // 2)
+        dlg.geometry(f"{dialog_w}x{dialog_h}+{dialog_x}+{dialog_y}")
+        dlg.minsize(min(680, dialog_w), min(440, dialog_h))
 
-        outer = tk.Frame(dlg)
-        outer.pack(fill="both", expand=True, padx=12, pady=12)
+        viewport = tk.Canvas(dlg, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(dlg, orient="vertical", command=viewport.yview)
+        viewport.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        viewport.pack(side="left", fill="both", expand=True)
+        outer = tk.Frame(viewport)
+        outer_window = viewport.create_window((0, 0), window=outer, anchor="nw")
+
+        def refresh_scroll_region(_event=None):
+            viewport.configure(scrollregion=viewport.bbox("all"))
+
+        def fit_scroll_width(event):
+            viewport.itemconfigure(outer_window, width=max(event.width, outer.winfo_reqwidth()))
+
+        outer.bind("<Configure>", refresh_scroll_region)
+        viewport.bind("<Configure>", fit_scroll_width)
+        dlg.bind("<MouseWheel>", lambda event: viewport.yview_scroll(-int(event.delta / 120), "units"))
+        outer.configure(padx=12, pady=12)
         tk.Label(
             outer,
             text="TEST ID použije ihned právě vybraný COM port a rychlost; Uložit je potřeba jen pro trvalé zapamatování nastavení.",
@@ -4202,6 +4225,8 @@ class PlayoffApp:
             self.record_debug_event("GATE: ruční reset z USB nastavení.")
             self.schedule_gate_resync()
 
+        test_buttons = {}
+
         def test_panel(display_id):
             assigned = validate_ports()
             if assigned is None:
@@ -4216,9 +4241,52 @@ class PlayoffApp:
                 messagebox.showerror("Neplatná rychlost", f"Rychlost panelu ID-{display_id} musí být celé číslo.", parent=dlg)
                 return
             timeout = normalize_panel_timeout(panel_timeout_vars[display_id].get())
-            if not self.usb or not self.usb.send_display_to_port(display_id, f"TXT:ID-{display_id}", port, baud, timeout):
-                detail = self.usb.display_error(display_id) if self.usb else "USB modul není dostupný."
-                messagebox.showerror("Panel se nepodařilo připojit", detail or f"Panel ID-{display_id} se nepodařilo otevřít.", parent=dlg)
+            button = test_buttons.get(display_id)
+            if button is not None:
+                button.config(state="disabled", text=f"TEST ID-{display_id}…")
+            self.status_var.set(f"Ověřuji panel ID-{display_id}…")
+            self.status_label.config(fg="#f57c00")
+
+            def worker():
+                try:
+                    success = bool(self.usb and self.usb.send_display_to_port(
+                        display_id, f"TXT:ID-{display_id}", port, baud, timeout
+                    ))
+                    detail = self.usb.display_error(display_id) if self.usb else "USB modul není dostupný."
+                except Exception as exc:
+                    success = False
+                    detail = str(exc)
+                    self._log(f"PANEL ID-{display_id} TEST ERROR: {exc}")
+
+                def finish():
+                    if not dlg.winfo_exists():
+                        return
+                    if button is not None:
+                        button.config(state="normal", text=f"TEST ID-{display_id}")
+                    if success:
+                        self.status_var.set(f"Panel ID-{display_id} odpověděl na test.")
+                        self.status_label.config(fg="#2e7d32")
+                        self.record_debug_event(f"ID-{display_id}: TEST úspěšný.")
+                    else:
+                        messagebox.showerror(
+                            "Panel se nepodařilo připojit",
+                            detail or f"Panel ID-{display_id} se nepodařilo otevřít.",
+                            parent=dlg,
+                        )
+                        self.status_var.set(f"Test panelu ID-{display_id} selhal.")
+                        self.status_label.config(fg="#c62828")
+                        self.record_debug_event(f"ID-{display_id}: TEST selhal: {detail or 'bez podrobností'}")
+
+                try:
+                    self.root.after(0, finish)
+                except tk.TclError as exc:
+                    self._log(f"PANEL ID-{display_id} TEST CALLBACK ERROR: {exc}")
+
+            threading.Thread(
+                target=worker,
+                daemon=True,
+                name=f"PlayoffPanelTest{display_id}",
+            ).start()
 
         def reset_panel(display_id):
             if not self.usb:
@@ -4242,7 +4310,12 @@ class PlayoffApp:
         for display_id in range(1, 5):
             panel_buttons = tk.Frame(test_box)
             panel_buttons.pack(side="left", padx=3)
-            tk.Button(panel_buttons, text=f"TEST ID-{display_id}", command=lambda current=display_id: test_panel(current)).pack()
+            test_buttons[display_id] = tk.Button(
+                panel_buttons,
+                text=f"TEST ID-{display_id}",
+                command=lambda current=display_id: test_panel(current),
+            )
+            test_buttons[display_id].pack()
             tk.Button(panel_buttons, text=f"RESET ID-{display_id}", command=lambda current=display_id: reset_panel(current)).pack(pady=(3, 0))
         tk.Button(test_box, text="Obnovit porty", command=refresh_ports).pack(side="right", padx=3)
 
@@ -8270,33 +8343,15 @@ if __name__ == '__main__':
 
     app = PlayoffApp(root)
 
-    # --- APP Windows ---
-    win_w = 1920
-    win_h = 1080
-
-    root.geometry(f"{win_w}x{win_h}")
-
-    root.update_idletasks()
-
-    try:
-        geom = root.wm_geometry()  # ex. "1920x1080+10+10"
-        f = root.wm_frame()  # (left, top, right, bottom)
-        frame_left, frame_top, frame_right, frame_bottom = f
-    except:
-        # fallback, if wm_frame not available
-        frame_left = frame_top = frame_right = frame_bottom = 8
-
-    outer_w = win_w + frame_left + frame_right
-    outer_h = win_h + frame_top + frame_bottom
-
-    # screen size
+    # Keep the application completely visible on projectors and notebooks.
     scr_w = root.winfo_screenwidth()
     scr_h = root.winfo_screenheight()
-
-    pos_x = (scr_w - outer_w) // 2
-    pos_y = (scr_h - outer_h) // 2
-
+    win_w = min(1920, max(600, scr_w - 40))
+    win_h = min(1080, max(480, scr_h - 80))
+    pos_x = max(0, (scr_w - win_w) // 2)
+    pos_y = max(0, (scr_h - win_h) // 2)
     root.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
+    root.minsize(min(900, win_w), min(600, win_h))
     
     root.protocol("WM_DELETE_WINDOW", app.on_close)
     

@@ -3,7 +3,8 @@
 ## Připravované změny
 
 - Kontrola aktualizace při spuštění běží na pozadí a bez rušivého dialogu; ruční kontrola z nabídky dál zobrazí výsledek.
-- Změna režimu PLAYOFF/LAPS s připojenou bránou čeká na potvrzení nového režimu před odesláním STARTu. Obnova LED a maticových panelů po změně USB nastavení neblokuje hlavní okno.
+- Změna režimu PLAYOFF/LAPS s připojenou bránou čeká na potvrzení nového režimu před odesláním STARTu. Obnova LED a maticových panelů po změně USB nastavení ani samostatný TEST ID-x neblokují hlavní okno.
+- Hlavní okno a USB dialog se přizpůsobují pracovní ploše; USB dialog při nižší výšce zpřístupní obsah svislým posuvníkem.
 - Průvodce Příprava soutěže vede vytvořením pavouka, pojmenováním týmů, ověřením zařízení, potvrzeným zkušebním STARTem a uložením konfigurace. Mazací akce nyní vyžadují potvrzení a horní lišta zobrazuje stav zámku editace.
 
 ## Firmware maticového panelu 1.2 – 06. 12. 2026
