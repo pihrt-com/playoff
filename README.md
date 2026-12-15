@@ -11,7 +11,13 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 06. 12. 2026
+## Aktuální změny – 15. 12. 2026
+
+Kontrola aktualizace při spuštění nyní probíhá na pozadí bez hlášení, pokud je aplikace aktuální nebo není dostupný internet. Ruční položka `Nastavení → Kontrola aktualizace` nadále zobrazí výsledek a případnou chybu připojení.
+
+Přepnutí PLAYOFF/LAPS s připojenou bránou nyní spustí potvrzovanou synchronizaci. Indikátor GATE je během ní žlutý a START nelze odeslat, dokud brána nepotvrdí nový režim. Nastavení panelů se ukládá ihned; obnova jednotlivých Arduino panelů pokračuje na pozadí, aby okno nezůstalo neovladatelné.
+
+Nabídka Nastavení obsahuje průvodce `Příprava soutěže…` pro vytvoření pavouka, pojmenování týmů, ověření USB zařízení, potvrzený zkušební START a uložení konfigurace. Akce `Smazat jen obsah` a `Vymazat všechno` vyžadují potvrzení. Stav `EDITACE UZAMČENA` v horní liště vysvětluje, že jsou chráněny přímé úpravy pavouka, postupů, výsledků a záhlaví, zatímco USB, LAPS, ukládání a export zůstávají dostupné.
 
 Složka `GitHub/playoff/ROBO generátor pozadí` obsahuje samostatný program `ROBO_Generator.exe`, který po zadání roku vytvoří obrázek PNG 1920 × 1080 px s nápisem ROBO a rokem v dolní části. Obrázek načtěte v Playoff příkazem `Nastavení → Načíst pozadí`.
 

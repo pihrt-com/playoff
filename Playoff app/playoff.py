@@ -134,6 +134,16 @@ def update_notes_text(update_info):
     return notes or "Popis změn této verze není k dispozici."
 
 
+def fetch_update_info(opener=None):
+    """Read and validate the update manifest without touching Tk widgets."""
+    opener = opener or urllib.request.urlopen
+    with opener(update_check_link, timeout=3, context=tls_context()) as response:
+        info = json.loads(response.read().decode("utf-8"))
+    if not isinstance(info, dict):
+        raise ValueError("Aktualizační manifest nemá očekávaný formát.")
+    return info
+
+
 TEAM_TABLE_DEFAULT_TITLE = "Účastníci soutěže"
 TEAM_TABLE_DEFAULT_HEADERS = ("ID", "Škola / adresa školy", "Jméno soutěžícího", "Nejlepší čas jízdy")
 LAPS_DEFAULT_HEADERS = ("ID", "Jízda", "Vloženo", "Čas", "Platnost")
@@ -1184,6 +1194,7 @@ class PlayoffApp:
             command=self.ask_team_count,
         )
         self.settings_menu.add_command(label='Generovat týmy', command=self.generate_from_entry)
+        self.settings_menu.add_command(label='Příprava soutěže…', command=self.open_competition_setup_guide)
         self.settings_menu.add_command(
             label='Pojmenování týmů',
             image=self.menu_icons['teams'],
@@ -1318,7 +1329,7 @@ class PlayoffApp:
 
         self.settings_menu.add_separator()
         self.settings_menu.add_checkbutton(
-            label='Zamknout editaci týmů',
+            label='Zamknout úpravy pavouka a výsledků',
             image=self.menu_icons['lock'],
             compound='left',
             command=self.toggle_lock_edit,
@@ -1452,6 +1463,10 @@ class PlayoffApp:
         self.settings_btn.config(menu=self.settings_menu)
         self.settings_btn.pack(side='left')
 
+        self.edit_lock_status_label = tk.Label(toolbar, font=("Arial", 9, "bold"), padx=8, pady=3)
+        self.edit_lock_status_label.pack(side='left', padx=(5, 0))
+        self.update_edit_lock_status()
+
         spacer = tk.Label(toolbar, text='')
         spacer.pack(side='left', expand=True)
 
@@ -1547,7 +1562,9 @@ class PlayoffApp:
 
         self.update_datetime()
         self.apply_lap_timer_visibility()
-        self.check_for_update()
+        # Startup checks stay silent and run outside Tk's event loop. The menu
+        # command still reports a manual check explicitly.
+        self.check_for_update(manual=False)
         
         # automatic USB check every 1.5 s
         self.root.after(1500, self.auto_check_usb)
@@ -1667,9 +1684,10 @@ class PlayoffApp:
                             self.usb.disconnect()
                             self.finish_gate_resync(False)
 
-                        # LED displays are independent of the measuring gate.
-                        self.usb.connect_displays()
-                        self.schedule_configured_panel_resync()
+                        # LED displays are independent of the measuring gate;
+                        # opening an Arduino COM port waits for its bootloader,
+                        # therefore never do it in Tk's startup thread.
+                        self.initialize_configured_panels_async()
                     except Exception as e:
                         self._log("USB AUTO CONNECT ERROR:", e)
                         self.finish_gate_resync(False)
@@ -1684,8 +1702,8 @@ class PlayoffApp:
         icon_path = os.path.join(BASE_PATH, "playoff.ico")
         try:
             window.iconbitmap(icon_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._log(f"Ikonu okna se nepodařilo nastavit: {exc}")
 
     def build_settings_menu_icons(self):
         """Create small retained Tk images for the most frequently used settings actions."""
@@ -2216,18 +2234,45 @@ class PlayoffApp:
         self.play_sound("click")
         self.redraw()
 
-    def check_for_update(self):
-        try:
-            with urllib.request.urlopen(update_check_link, timeout=3, context=tls_context()) as r:
-                info = json.loads(r.read().decode('utf-8'))
-        except:
-            messagebox.showwarning("Aktualizace programu", "Nepodařilo se stáhnout data z Internetu.")
+    def check_for_update(self, manual=True):
+        """Check in a worker so a slow network never blocks the competition UI."""
+        if getattr(self, "update_check_in_progress", False):
+            if manual:
+                self.status_var.set("Kontrola aktualizace už probíhá.")
             return
+        self.update_check_in_progress = True
+        if manual:
+            self.status_var.set("Kontroluji aktualizaci…")
 
+        def worker():
+            try:
+                result = fetch_update_info()
+                error = None
+            except Exception as exc:
+                result = None
+                error = exc
+
+            def finish():
+                self.update_check_in_progress = False
+                if error is not None:
+                    self._log(f"UPDATE CHECK ERROR: {error}")
+                    if manual:
+                        messagebox.showwarning("Aktualizace programu", "Nepodařilo se stáhnout data z Internetu.")
+                    return
+                self.handle_update_info(result, manual=manual)
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError as exc:
+                self._log(f"UPDATE CHECK CALLBACK ERROR: {exc}")
+
+        threading.Thread(target=worker, daemon=True, name="PlayoffUpdateCheck").start()
+
+    def handle_update_info(self, info, *, manual):
+        """Handle a completed update check in Tk's main thread."""
         latest = info.get("version")
-        url = info.get("url")
-
         if is_newer_version(latest, APP_current):
+            self._log(f"UPDATE AVAILABLE: {latest}")
             if self.ask_update_confirmation(latest, update_notes_text(info)):
                 # path to the file to be updated
                 if getattr(sys, 'frozen', False):
@@ -2252,9 +2297,10 @@ class PlayoffApp:
 
                 self.root.destroy()
                 sys.exit(0)
-
-        else:
+        elif manual:
             messagebox.showinfo("Aktualizace", "Máte nejnovější verzi :-)")
+        else:
+            self._log("UPDATE CHECK: aplikace je aktuální.")
 
     def ask_update_confirmation(self, latest, notes):
         """Show the release notes before the user starts the installer download."""
@@ -2630,6 +2676,32 @@ class PlayoffApp:
         for display_id in self.configured_display_ids():
             self.schedule_panel_resync(display_id)
 
+    def initialize_configured_panels_async(self):
+        """Release changed panel handles and restore every configured panel asynchronously."""
+        if not self.usb:
+            return
+        configured = tuple(self.configured_display_ids())
+        pending_reset = getattr(self, "panel_reset_pending", set())
+        pending_reset.update(configured)
+        self.panel_reset_pending = pending_reset
+
+        def worker():
+            for display_id in configured:
+                try:
+                    self.usb.reset_display(display_id)
+                except Exception as exc:
+                    self._log(f"PANEL ID-{display_id} RESET ERROR: {exc}")
+            try:
+                def continue_in_gui():
+                    self.panel_reset_pending.difference_update(configured)
+                    for display_id in configured:
+                        self.schedule_panel_resync(display_id)
+                self.root.after(0, continue_in_gui)
+            except tk.TclError as exc:
+                self._log(f"PANEL ASYNC CALLBACK ERROR: {exc}")
+
+        threading.Thread(target=worker, daemon=True, name="PlayoffPanelReset").start()
+
     def schedule_panel_resync(self, display_id):
         """Reset and restore one panel without blocking the GUI or other ports."""
         if not self.usb or display_id not in self.configured_display_ids():
@@ -2685,8 +2757,8 @@ class PlayoffApp:
                 0,
                 lambda: self.finish_panel_resync(display_id, success),
             )
-        except Exception:
-            self.finish_panel_resync(display_id, success)
+        except tk.TclError as exc:
+            self._log(f"PANEL ID-{display_id} UI CALLBACK ERROR: {exc}")
 
     def finish_panel_resync(self, display_id, success):
         pending = getattr(self, "panel_sync_pending", set())
@@ -2812,13 +2884,32 @@ class PlayoffApp:
 
         try:
             self.root.after(0, lambda: self.finish_gate_resync(success))
-        except Exception:
-            self.finish_gate_resync(success)
+        except tk.TclError as exc:
+            self._log(f"GATE SYNC UI CALLBACK ERROR: {exc}")
 
     def finish_gate_resync(self, success):
         self.gate_sync_pending = False
         self.gate_sync_state = "ready" if success else "disconnected"
         self.update_usb_status("ready" if success else False)
+        status_var = getattr(self, "status_var", None)
+        status_label = getattr(self, "status_label", None)
+
+        def report(message, color):
+            if status_var is not None:
+                status_var.set(message)
+            if status_label is not None:
+                status_label.config(fg=color)
+
+        if getattr(self, "gate_resync_after_current", False):
+            self.gate_resync_after_current = False
+            self.gate_sync_state = "disconnected"
+            report(f"Dokončuji změnu režimu {self.view_mode.upper()}…", "#f57c00")
+            self.schedule_gate_resync()
+            return
+        if success and not getattr(self, "race_active", False):
+            report(f"Brána potvrzena pro režim {self.view_mode.upper()}.", "#2e7d32")
+        elif not success and str(getattr(self, "usb_port", "") or "").strip():
+            report("Brána nepotvrdila zvolený režim. START je zablokován.", "#c62828")
 
     def gate_ready_for_start(self):
         """A configured gate may start only after its latest sync completed."""
@@ -2850,14 +2941,7 @@ class PlayoffApp:
         self.refresh_panel_contents()
         self._log(f"VIEW MODE = {self.view_mode}")
         self.redraw()
-        try:
-            if self.usb and self.usb_port:
-                if self.view_mode == "laps":
-                    self.usb.handler.send(b"mode_laps\n")
-                else:
-                    self.usb.handler.send(b"mode_playoff\n")
-        except Exception as e:
-            self._log(f"MODE SEND ERROR: {e}")        
+        self.sync_gate_after_mode_change()
 
     def change_view_mode(self, new_mode):
         if new_mode == self.view_mode:
@@ -2889,16 +2973,22 @@ class PlayoffApp:
         self.root.update_idletasks()
         self.canvas.update_idletasks()
         self.redraw()
-        try:
-            if self.usb and self.usb_port:
-                if self.view_mode == "laps":
-                    self._log("TX mode_laps")
-                    self.usb.handler.send(b"mode_laps\n")
-                else:
-                    self._log("TX mode_playoff")
-                    self.usb.handler.send(b"mode_playoff\n")
-        except Exception as e:
-            self._log(f"MODE SEND ERROR: {e}")        
+        self.sync_gate_after_mode_change()
+
+    def sync_gate_after_mode_change(self):
+        """Require the gate firmware to acknowledge the newly selected mode."""
+        if not (self.usb and str(getattr(self, "usb_port", "") or "").strip()):
+            return
+        self.gate_sync_state = "disconnected"
+        self.status_var.set(f"Nastavuji bránu pro režim {self.view_mode.upper()}…")
+        self.status_label.config(fg="#f57c00")
+        if getattr(self, "gate_sync_pending", False):
+            # The current worker may already be waiting for the old mode.
+            # Keep START blocked and request one fresh confirmation afterwards.
+            self.gate_resync_after_current = True
+            return
+        if not self.schedule_gate_resync():
+            self._log("MODE SYNC: bránu se nepodařilo zařadit do synchronizace.")
 
     def update_view_mode_buttons(self):
         if self.view_mode == "playoff":
@@ -2960,6 +3050,9 @@ class PlayoffApp:
             (4, "matrix_port_b", "matrix_b"),
         )
         for display_id, port_name, connection_name in panels:
+            if display_id in getattr(self, "panel_reset_pending", set()):
+                self.update_display_status(display_id, "syncing")
+                continue
             try:
                 port = getattr(self, port_name, "")
                 connection = getattr(self.usb, connection_name, None) if self.usb else None
@@ -3481,7 +3574,69 @@ class PlayoffApp:
 
     def toggle_lock_edit(self):
         self.lock_edit = not self.lock_edit
-        messagebox.showinfo('Info', f'Zamknutí polí bylo provedeno: {self.lock_edit}')
+        self.update_edit_lock_status()
+        if self.lock_edit:
+            messagebox.showinfo(
+                'Editace uzamčena',
+                'Uzamčeny jsou přímé úpravy pavouka: týmy, postupy, vítěz, názvy kol a záhlaví tabulek.\n\n'
+                'Měření LAPS, USB nastavení, ukládání a export zůstávají dostupné.',
+                parent=self.root,
+            )
+        else:
+            messagebox.showinfo('Editace odemčena', 'Úpravy pavouka a výsledků jsou opět dostupné.', parent=self.root)
+
+    def update_edit_lock_status(self):
+        label = getattr(self, 'edit_lock_status_label', None)
+        if label is None:
+            return
+        if self.lock_edit:
+            label.config(text='EDITACE UZAMČENA', bg='#c62828', fg='white')
+        else:
+            label.config(text='Editace otevřena', bg='#e8f5e9', fg='#1b5e20')
+
+    def open_competition_setup_guide(self):
+        """Offer a short, non-destructive checklist for preparing a competition."""
+        dlg = tk.Toplevel(self.root)
+        self.set_playoff_icon(dlg)
+        dlg.title('Příprava soutěže')
+        dlg.transient(self.root)
+        dlg.grab_set()
+        dlg.resizable(False, False)
+
+        frame = ttk.Frame(dlg, padding=16)
+        frame.pack(fill='both', expand=True)
+        ttk.Label(frame, text='Příprava soutěže', font=('Arial', 15, 'bold')).pack(anchor='w')
+        ttk.Label(
+            frame,
+            text='Postupujte v pořadí. Průvodce nic nemaže ani neukládá bez vašeho potvrzení.',
+            wraplength=560,
+        ).pack(anchor='w', pady=(6, 12))
+
+        steps = (
+            ('1. Vytvořit pavouka', self.ask_team_count, 'Zvolte počet týmů a vytvořte soutěžní pavouk.'),
+            ('2. Pojmenovat týmy', self.open_team_naming_dialog, 'Doplňte čísla, školu a soutěžící.'),
+            ('3. Ověřit bránu a panely', self.open_usb_dialog, 'Nastavte COM porty a použijte TEST / RESET jednotlivých zařízení.'),
+            ('4. Zkušební START', self.start_guide_test, 'Vyžádá potvrzení a použije skutečnou bránu.'),
+            ('5. Uložit konfiguraci', self.save_setup, 'Uložte přenosný stav soutěže před zahájením.'),
+        )
+        for title, command, description in steps:
+            row = ttk.Frame(frame)
+            row.pack(fill='x', pady=4)
+            ttk.Button(row, text=title, command=command, width=25).pack(side='left')
+            ttk.Label(row, text=description, wraplength=330, justify='left').pack(side='left', padx=10)
+
+        ttk.Button(frame, text='Zavřít', command=dlg.destroy).pack(anchor='e', pady=(12, 0))
+        dlg.bind('<Escape>', lambda _event: dlg.destroy())
+
+    def start_guide_test(self):
+        if not messagebox.askyesno(
+            'Zkušební START',
+            'Opravdu odeslat START do připojené brány? Spustí se běžný závodní postup včetně odpočtu.',
+            icon='warning',
+            parent=self.root,
+        ):
+            return
+        self.on_start()
 
     def set_timer_start_mode(self, mode):
         self.timer_start_mode = mode
@@ -3492,7 +3647,12 @@ class PlayoffApp:
         self.redraw()        
 
     # --- USB wrapper ---
-    def open_usb_dialog(self):
+    def _legacy_open_usb_dialog(self):
+        """Historical two-panel dialog retained temporarily for source comparison only.
+
+        The active dialog is the four-panel implementation below. New changes
+        must target ``open_usb_dialog``.
+        """
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
         dlg.title("USB spojení")
@@ -4133,18 +4293,12 @@ class PlayoffApp:
                 matrix_content_b_playoff=self.matrix_content_b_playoff, matrix_content_b_laps=self.matrix_content_b_laps,
             )
             if self.usb:
-                try:
-                    self.usb.validate_and_set(self.usb_port, self.usb_baud, self.usb_timeout)
-                    self.gate_sync_state = "disconnected"
-                    self.schedule_gate_resync()
-                    results = self.usb.connect_displays()
-                    failed = [str(display_id) for display_id in self.configured_display_ids() if not results[display_id]]
-                    self.apply_panel_scroll_speeds()
-                    self.refresh_panel_contents()
-                    if failed:
-                        messagebox.showwarning("USB", "Nastavení bylo uloženo, ale panel(y) ID-" + ", ".join(failed) + " se nepodařilo připojit.", parent=dlg)
-                except Exception as error:
-                    messagebox.showwarning("USB", f"Nastavení bylo uloženo, ale připojení selhalo:\n{error}", parent=dlg)
+                self.usb.validate_and_set(self.usb_port, self.usb_baud, self.usb_timeout)
+                self.gate_sync_state = "disconnected"
+                self.schedule_gate_resync()
+                self.initialize_configured_panels_async()
+                self.status_var.set("USB nastavení uloženo; panely se obnovují na pozadí.")
+                self.status_label.config(fg="#f57c00")
             dlg.destroy()
 
         buttons = tk.Frame(outer)
@@ -4531,6 +4685,7 @@ class PlayoffApp:
         self.line_width_var.set(self.line_width)
         self.bg_path = data.get('bg_path')
         self.lock_edit = data.get('lock_edit', False)
+        self.update_edit_lock_status()
         self.canvas.config(bg=self.canvas_bg)
         self.enable_timer = data.get('enable_timer', getattr(self, 'enable_timer', True))
         self.timer_value = data.get('timer_value', getattr(self, 'timer_value', '05:00'))
@@ -5066,7 +5221,8 @@ class PlayoffApp:
             with open(spath, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
 
-        except Exception:
+        except Exception as exc:
+            self._log(f"USER SETTINGS SAVE ERROR: {exc}")
             if raise_errors:
                 raise
 
@@ -5718,6 +5874,13 @@ class PlayoffApp:
     def reset_values(self):
         if not self.bracket:
             return
+        if not messagebox.askyesno(
+            "Smazat obsah pavouka",
+            "Opravdu smazat všechny týmy, postupy a vítěze v pavouku?\n\n"
+            "Nastavení, názvy týmů a záznamy LAPS zůstanou zachovány.",
+            parent=self.root,
+        ):
+            return
         # --- NORMAL ROUNDS ---
         for r in self.bracket.rounds:
             for m in r:
@@ -5736,7 +5899,15 @@ class PlayoffApp:
         self.redraw()
 
     def clear_all(self):
-        # clear everything: remove bracket and background; user must generate again
+        if not messagebox.askyesno(
+            "Vymazat všechno",
+            "Opravdu odstranit pavouka, pozadí a všechny záznamy LAPS?\n\n"
+            "Tuto akci nelze vrátit zpět. Před pokračováním doporučujeme uložit nastavení do souboru.",
+            icon="warning",
+            parent=self.root,
+        ):
+            return
+        # Clear everything: remove bracket and background; user must generate again.
         self.clear_all_laps_history(confirm=False, redraw=False)
         self.bracket = None
         self.canvas.delete("all")

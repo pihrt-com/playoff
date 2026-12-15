@@ -191,7 +191,7 @@ class RoboImportMenuTests(unittest.TestCase):
                 "Velikost písma",
                 "Barva pozadí",
                 "Tloušťka čar",
-                "Zamknout editaci týmů",
+                "Zamknout úpravy pavouka a výsledků",
                 "Načíst ze souboru",
                 "Uložit do souboru (pouze nastavení)",
                 "Uložit do složky (ZIP)",
