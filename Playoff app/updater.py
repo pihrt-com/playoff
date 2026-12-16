@@ -17,6 +17,7 @@ import certifi
 
 CHUNK_SIZE = 256 * 1024
 DOWNLOAD_TIMEOUT = 30
+RELEASE_DOWNLOAD_PREFIX = "https://github.com/pihrt-com/playoff/releases/download/"
 
 
 def configure_tls_certificates():
@@ -81,6 +82,24 @@ class IntegrityError(Exception):
     pass
 
 
+def validate_release_request(installer_url, version, sha256, size):
+    """Reject incomplete metadata and any installer outside the official release path."""
+    version = str(version or "").strip()
+    expected_url = f"{RELEASE_DOWNLOAD_PREFIX}{version}/PlayoffSetup_{version}.exe"
+    if not version or installer_url != expected_url:
+        raise IntegrityError("Adresa instalátoru neodpovídá oficiálnímu HTTPS release Playoff.")
+    sha256 = str(sha256 or "").strip().lower()
+    if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
+        raise IntegrityError("Chybí platný povinný SHA-256 součet instalátoru.")
+    try:
+        size = int(size)
+    except (TypeError, ValueError):
+        size = 0
+    if size <= 0:
+        raise IntegrityError("Chybí platná povinná velikost instalátoru.")
+    return sha256, size
+
+
 def format_bytes(value):
     value = max(0, int(value or 0))
     units = ("B", "KB", "MB", "GB")
@@ -135,6 +154,12 @@ def download_installer(
     expected_sha256 = (expected_sha256 or "").strip().lower()
     expected_size = int(expected_size or 0)
     cancel_event = cancel_event or threading.Event()
+    if cancel_event.is_set():
+        raise DownloadCancelled("Stahování bylo zrušeno.")
+    if len(expected_sha256) != 64 or any(char not in "0123456789abcdef" for char in expected_sha256):
+        raise IntegrityError("Chybí platný povinný SHA-256 součet instalátoru.")
+    if expected_size <= 0:
+        raise IntegrityError("Chybí platná povinná velikost instalátoru.")
     part_path = destination + ".part"
     os.makedirs(os.path.dirname(destination), exist_ok=True)
 
@@ -153,7 +178,7 @@ def download_installer(
         if uses_default_opener:
             kwargs["context"] = tls_context()
         with opener(request, **kwargs) as response:
-            total = expected_size or _content_length(response)
+            total = expected_size
             if progress_callback:
                 progress_callback(received, total)
 
@@ -174,11 +199,11 @@ def download_installer(
             raise DownloadCancelled("Stahování bylo zrušeno.")
         if received == 0:
             raise IntegrityError("Server vrátil prázdný instalační soubor.")
-        if expected_size and received != expected_size:
+        if received != expected_size:
             raise IntegrityError(
                 f"Stažený soubor má nesprávnou velikost ({format_bytes(received)} místo {format_bytes(expected_size)})."
             )
-        if expected_sha256 and digest.hexdigest().lower() != expected_sha256:
+        if digest.hexdigest().lower() != expected_sha256:
             raise IntegrityError("Kontrolní součet staženého instalátoru nesouhlasí.")
 
         os.replace(part_path, destination)
@@ -323,6 +348,12 @@ class UpdaterWindow:
             self.events.put(("progress", received, total))
 
         try:
+            self.args.sha256, self.args.size = validate_release_request(
+                self.args.installer_url,
+                self.args.version,
+                self.args.sha256,
+                self.args.size,
+            )
             received, digest = download_installer(
                 self.args.installer_url,
                 destination,
@@ -430,9 +461,9 @@ def parse_arguments(argv):
     parser = argparse.ArgumentParser(description="Playoff updater")
     parser.add_argument("target_exe")
     parser.add_argument("installer_url")
-    parser.add_argument("--version", default="update")
-    parser.add_argument("--sha256", default="")
-    parser.add_argument("--size", type=int, default=0)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--size", required=True, type=int)
     return parser.parse_args(argv)
 
 

@@ -22,7 +22,12 @@ class _Response:
 
 class UpdateCheckTests(unittest.TestCase):
     def test_manifest_fetch_is_independent_from_tk(self):
-        manifest = {"version": "1.2.3", "url": "https://example.test/setup.exe"}
+        manifest = {
+            "version": "1.2.3",
+            "url": "https://github.com/pihrt-com/playoff/releases/download/1.2.3/PlayoffSetup_1.2.3.exe",
+            "sha256": "a" * 64,
+            "size": 123,
+        }
         opener = mock.Mock(return_value=_Response(json.dumps(manifest).encode("utf-8")))
 
         self.assertEqual(playoff.fetch_update_info(opener), manifest)
@@ -32,6 +37,21 @@ class UpdateCheckTests(unittest.TestCase):
         opener = mock.Mock(return_value=_Response(b"[]"))
         with self.assertRaisesRegex(ValueError, "formát"):
             playoff.fetch_update_info(opener)
+
+    def test_manifest_rejects_missing_integrity_metadata_or_foreign_url(self):
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            playoff.validate_update_info({
+                "version": "1.2.3",
+                "url": "https://github.com/pihrt-com/playoff/releases/download/1.2.3/PlayoffSetup_1.2.3.exe",
+                "size": 123,
+            })
+        with self.assertRaisesRegex(ValueError, "očekávaný HTTPS release"):
+            playoff.validate_update_info({
+                "version": "1.2.3",
+                "url": "https://example.test/setup.exe",
+                "sha256": "a" * 64,
+                "size": 123,
+            })
 
 
 class GateModeSafetyTests(unittest.TestCase):
@@ -89,6 +109,22 @@ class DestructiveActionTests(unittest.TestCase):
 
         self.assertEqual((match.a.text, match.b.text), ("A", "B"))
         app.redraw.assert_not_called()
+
+
+class EditLockTests(unittest.TestCase):
+    def test_toggle_rebuilds_canvas_bindings_for_each_lock_state(self):
+        app = playoff.PlayoffApp.__new__(playoff.PlayoffApp)
+        app.lock_edit = False
+        app.update_edit_lock_status = mock.Mock()
+        app.redraw = mock.Mock()
+        app.root = object()
+
+        with mock.patch.object(playoff.messagebox, "showinfo"):
+            app.toggle_lock_edit()
+            app.toggle_lock_edit()
+
+        self.assertFalse(app.lock_edit)
+        self.assertEqual(app.redraw.call_count, 2)
 
 
 if __name__ == "__main__":

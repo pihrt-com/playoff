@@ -6,6 +6,7 @@ __author__ = 'Martin Pihrt'
 APP_current       = "1.0.43"                                         # current version of the application
 APP_date          = "26.11.2026"                                     # current version date
 update_check_link = "https://raw.githubusercontent.com/pihrt-com/playoff/refs/heads/main/Playoff%20app/version.json"    # path to JSON with APP version
+release_download_prefix = "https://github.com/pihrt-com/playoff/releases/download/"
 
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, colorchooser
@@ -92,26 +93,14 @@ def tls_context():
 
 
 def build_updater_command(updater_path, target_exe, update_info):
-    installer_url = str(update_info.get("url") or "").strip()
-    if not installer_url:
-        raise ValueError("V informacích o aktualizaci chybí URL instalátoru.")
+    update_info = validate_update_info(update_info)
+    installer_url = update_info["url"]
 
     command = [updater_path, target_exe, installer_url]
-    version = str(update_info.get("version") or "").strip()
-    if version:
-        command.extend(["--version", version])
+    command.extend(["--version", update_info["version"]])
 
-    sha256 = str(update_info.get("sha256") or "").strip().lower()
-    if sha256:
-        if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
-            raise ValueError("Aktualizační manifest obsahuje neplatný SHA-256 součet.")
-        command.extend(["--sha256", sha256])
-
-    size = int(update_info.get("size") or 0)
-    if size < 0:
-        raise ValueError("Aktualizační manifest obsahuje neplatnou velikost souboru.")
-    if size:
-        command.extend(["--size", str(size)])
+    command.extend(["--sha256", update_info["sha256"]])
+    command.extend(["--size", str(update_info["size"])])
     return command
 
 
@@ -141,7 +130,32 @@ def fetch_update_info(opener=None):
         info = json.loads(response.read().decode("utf-8"))
     if not isinstance(info, dict):
         raise ValueError("Aktualizační manifest nemá očekávaný formát.")
-    return info
+    return validate_update_info(info)
+
+
+def validate_update_info(info):
+    """Accept only complete metadata for this project's official HTTPS release."""
+    if not isinstance(info, dict):
+        raise ValueError("Aktualizační manifest nemá očekávaný formát.")
+    version = str(info.get("version") or "").strip()
+    if not version or any(not part.isdigit() for part in version.split(".")):
+        raise ValueError("Aktualizační manifest obsahuje neplatnou verzi.")
+    expected_url = f"{release_download_prefix}{version}/PlayoffSetup_{version}.exe"
+    installer_url = str(info.get("url") or "").strip()
+    if installer_url != expected_url:
+        raise ValueError("Aktualizační manifest neukazuje na očekávaný HTTPS release Playoff.")
+    sha256 = str(info.get("sha256") or "").strip().lower()
+    if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
+        raise ValueError("Aktualizační manifest neobsahuje platný SHA-256 součet.")
+    try:
+        size = int(info.get("size"))
+    except (TypeError, ValueError):
+        size = 0
+    if size <= 0:
+        raise ValueError("Aktualizační manifest neobsahuje platnou velikost instalátoru.")
+    validated = dict(info)
+    validated.update({"version": version, "url": installer_url, "sha256": sha256, "size": size})
+    return validated
 
 
 TEAM_TABLE_DEFAULT_TITLE = "Účastníci soutěže"
@@ -997,6 +1011,7 @@ class PlayoffApp:
         # Top toolbar: left settings (calls existing menu), right Start button and status label
         toolbar = tk.Frame(root)
         toolbar.pack(side='top', fill='x', padx=4, pady=4)
+        ver_txt = f"app verze: {APP_current} ({APP_date})"
 
         # --- Settings icon (gear wheel) ---
         try:
@@ -1036,10 +1051,7 @@ class PlayoffApp:
             self.settings_menu = tk.Menu(self.settings_btn, tearoff=0)
             self.settings_btn.config(menu=self.settings_menu)
             self.settings_btn.pack(side='left', padx=4)
-
-            ver_txt = f"app verze: {APP_current} ({APP_date})"
-            self.ver_label = tk.Label(toolbar, text=ver_txt, fg="#666666", font=("Arial", 7))
-            self.ver_label.pack(side='left', padx=(10,0))
+            self._create_header_info(toolbar, ver_txt)
 
             # --- USB STATUS INDICATOR ---
             self.usb_status_canvas = tk.Canvas(toolbar, width=12, height=12, highlightthickness=0, bd=0, bg=toolbar.cget("bg"))
@@ -1179,14 +1191,17 @@ class PlayoffApp:
             self.settings_menu = tk.Menu(self.settings_btn, tearoff=0)
             self.settings_btn.config(menu=self.settings_menu)
             self.settings_btn.pack(side='left')
-
-            ver_txt = f"app verze: {APP_current} ({APP_date})"
-            self.ver_label = tk.Label(toolbar, text=ver_txt, fg="#666666", font=("Arial", 7))
-            self.ver_label.pack(side='left', padx=(10,0))
+            self._create_header_info(toolbar, ver_txt)
 
 
         # teams
         self.menu_icons = self.build_settings_menu_icons()
+        self.settings_menu.add_command(
+            label='Příprava soutěže…',
+            image=self.menu_icons['guide'],
+            compound='left',
+            command=self.open_competition_setup_guide,
+        )
         self.settings_menu.add_command(
             label='Počet týmů',
             image=self.menu_icons['teams'],
@@ -1194,7 +1209,6 @@ class PlayoffApp:
             command=self.ask_team_count,
         )
         self.settings_menu.add_command(label='Generovat týmy', command=self.generate_from_entry)
-        self.settings_menu.add_command(label='Příprava soutěže…', command=self.open_competition_setup_guide)
         self.settings_menu.add_command(
             label='Pojmenování týmů',
             image=self.menu_icons['teams'],
@@ -1461,10 +1475,6 @@ class PlayoffApp:
         )
 
         self.settings_btn.config(menu=self.settings_menu)
-        self.settings_btn.pack(side='left')
-
-        self.edit_lock_status_label = tk.Label(toolbar, font=("Arial", 9, "bold"), padx=8, pady=3)
-        self.edit_lock_status_label.pack(side='left', padx=(5, 0))
         self.update_edit_lock_status()
 
         spacer = tk.Label(toolbar, text='')
@@ -1503,11 +1513,6 @@ class PlayoffApp:
         self.datetime_var = tk.StringVar(value="")
         self.datetime_label = tk.Label(toolbar, textvariable=self.datetime_var, font=("Consolas", 22, "bold"))
         self.datetime_label.pack(side='left', expand=True)
-
-        # status label at right
-        self.status_var = tk.StringVar(value='')
-        self.status_label = tk.Label(toolbar, textvariable=self.status_var)
-        self.status_label.pack(side='right', padx=(0,8))
 
         # Start button
         self.start_btn = tk.Button(
@@ -1727,6 +1732,16 @@ class PlayoffApp:
         circle(teams, 4, 11, 3, '#64b5f6')
         circle(teams, 12, 11, 3, '#64b5f6')
         icons['teams'] = teams
+
+        guide = image()
+        rectangle(guide, 2, 1, 13, 14, '#ffffff')
+        rectangle(guide, 2, 1, 13, 2, '#1976d2')
+        rectangle(guide, 2, 1, 3, 14, '#1976d2')
+        rectangle(guide, 12, 1, 13, 14, '#1976d2')
+        for y in (5, 8, 11):
+            circle(guide, 5, y, 1, '#43a047')
+            rectangle(guide, 8, y, 11, y + 1, '#455a64')
+        icons['guide'] = guide
 
         background_image = image()
         rectangle(background_image, 1, 2, 14, 14, '#64b5f6')
@@ -3414,10 +3429,18 @@ class PlayoffApp:
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        scroll_frame.bind_all(
-            "<MouseWheel>",
-            lambda e: canvas.yview_scroll(int(-1*(e.delta/120)), "units")
-        )
+        def scroll_with_wheel(event):
+            """Scroll only this live dialog; never retain a destroyed canvas."""
+            if not canvas.winfo_exists():
+                return "break"
+            try:
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            except tk.TclError:
+                return "break"
+            return "break"
+
+        canvas.bind("<MouseWheel>", scroll_with_wheel)
+        scroll_frame.bind("<MouseWheel>", scroll_with_wheel)
 
         # --- HEADS ---
         headers = ("ID týmu", "Škola / adresa školy", "Jméno soutěžícího", "Nejlepší čas jízdy", "Akce")
@@ -3575,6 +3598,7 @@ class PlayoffApp:
     def toggle_lock_edit(self):
         self.lock_edit = not self.lock_edit
         self.update_edit_lock_status()
+        self.redraw()
         if self.lock_edit:
             messagebox.showinfo(
                 'Editace uzamčena',
@@ -3585,14 +3609,43 @@ class PlayoffApp:
         else:
             messagebox.showinfo('Editace odemčena', 'Úpravy pavouka a výsledků jsou opět dostupné.', parent=self.root)
 
+    def _create_header_info(self, toolbar, version_text):
+        """Create the compact, three-line information block next to settings."""
+        self.header_info_frame = tk.Frame(toolbar)
+        self.header_info_frame.pack(side='left', padx=(8, 12), pady=2)
+        self.ver_label = tk.Label(
+            self.header_info_frame,
+            text=version_text,
+            fg='#666666',
+            font=('Arial', 7),
+            anchor='w',
+        )
+        self.ver_label.pack(anchor='w')
+        self.edit_lock_status_label = tk.Label(
+            self.header_info_frame,
+            font=('Arial', 7),
+            anchor='w',
+        )
+        self.edit_lock_status_label.pack(anchor='w')
+        self.status_var = tk.StringVar(value='')
+        self.status_label = tk.Label(
+            self.header_info_frame,
+            textvariable=self.status_var,
+            font=('Arial', 7),
+            anchor='w',
+            justify='left',
+            wraplength=150,
+        )
+        self.status_label.pack(anchor='w')
+
     def update_edit_lock_status(self):
         label = getattr(self, 'edit_lock_status_label', None)
         if label is None:
             return
         if self.lock_edit:
-            label.config(text='EDITACE UZAMČENA', bg='#c62828', fg='white')
+            label.config(text='ÚPRAVY ZAKÁZÁNY', fg='#c62828')
         else:
-            label.config(text='Editace otevřena', bg='#e8f5e9', fg='#1b5e20')
+            label.config(text='ÚPRAVY POVOLENY', fg='#2e7d32')
 
     def open_competition_setup_guide(self):
         """Offer a short, non-destructive checklist for preparing a competition."""
@@ -3622,7 +3675,7 @@ class PlayoffApp:
         for title, command, description in steps:
             row = ttk.Frame(frame)
             row.pack(fill='x', pady=4)
-            ttk.Button(row, text=title, command=command, width=25).pack(side='left')
+            tk.Button(row, text=title, command=command, width=25, anchor='w', padx=10).pack(side='left')
             ttk.Label(row, text=description, wraplength=330, justify='left').pack(side='left', padx=10)
 
         ttk.Button(frame, text='Zavřít', command=dlg.destroy).pack(anchor='e', pady=(12, 0))

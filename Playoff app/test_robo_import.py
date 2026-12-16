@@ -184,6 +184,7 @@ class RoboImportMenuTests(unittest.TestCase):
                 if app.settings_menu.type(index) != "separator"
             }
             labels = (
+                "Příprava soutěže…",
                 "Počet týmů",
                 "Pojmenování týmů",
                 "Import online z ROBO",

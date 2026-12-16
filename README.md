@@ -11,7 +11,9 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 15. 12. 2026
+## Aktuální změny – 16. 12. 2026
+
+16. 12. 2026 — `GitHub/playoff/Playoff app`: Dialog Pojmenování týmů už po zavření neuchovává obsluhu kolečka myši nad zničeným posuvníkem. Přepnutí zámku vždy překreslí pavouka, takže se přímé úpravy po zamknutí ihned zablokují a po odemknutí znovu zpřístupní. Průvodce Příprava soutěže má vlastní ikonu v Nastavení. Aktualizace vyžaduje SHA-256, velikost instalátoru a přesnou HTTPS adresu oficiálního GitHub release; při chybějícím nebo cizím údaji se nespustí.
 
 Kontrola aktualizace při spuštění nyní probíhá na pozadí bez hlášení, pokud je aplikace aktuální nebo není dostupný internet. Ruční položka `Nastavení → Kontrola aktualizace` nadále zobrazí výsledek a případnou chybu připojení.
 

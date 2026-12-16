@@ -74,7 +74,7 @@ class UpdateManifestTests(unittest.TestCase):
     def test_updater_command_contains_manifest_integrity_data(self):
         info = {
             "version": "1.0.13",
-            "url": "https://example.test/PlayoffSetup_1.0.13.exe",
+            "url": "https://github.com/pihrt-com/playoff/releases/download/1.0.13/PlayoffSetup_1.0.13.exe",
             "sha256": "a" * 64,
             "size": 12345,
         }
@@ -93,7 +93,31 @@ class UpdateManifestTests(unittest.TestCase):
             playoff.build_updater_command(
                 "updater.exe",
                 "playoff.exe",
-                {"url": "https://example.test/setup.exe", "sha256": "invalid"},
+                {
+                    "version": "1.0.13",
+                    "url": "https://github.com/pihrt-com/playoff/releases/download/1.0.13/PlayoffSetup_1.0.13.exe",
+                    "sha256": "invalid",
+                    "size": 123,
+                },
+            )
+
+    def test_updater_command_rejects_missing_size_and_foreign_url(self):
+        with self.assertRaises(ValueError):
+            playoff.build_updater_command(
+                "updater.exe",
+                "playoff.exe",
+                {"version": "1.0.13", "url": "https://example.test/setup.exe", "sha256": "a" * 64, "size": 10},
+            )
+        with self.assertRaises(ValueError):
+            playoff.build_updater_command(
+                "updater.exe",
+                "playoff.exe",
+                {
+                    "version": "1.0.13",
+                    "url": "https://github.com/pihrt-com/playoff/releases/download/1.0.13/PlayoffSetup_1.0.13.exe",
+                    "sha256": "a" * 64,
+                    "size": 0,
+                },
             )
 
 

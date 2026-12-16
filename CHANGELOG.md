@@ -2,6 +2,8 @@
 
 ## Připravované změny
 
+- Dialog Pojmenování týmů váže kolečko myši pouze na svůj živý posuvník; po zavření proto nevzniká Tkinter chyba pro zničený Canvas. Přepnutí zámku úprav vždy překreslí pavouka a průvodce Příprava soutěže má v Nastavení vlastní ikonu.
+- Aktualizační manifest i updater odmítnou neúplné integritní údaje a URL mimo přesný HTTPS release `github.com/pihrt-com/playoff`; SHA-256 a velikost instalátoru jsou povinné.
 - Kontrola aktualizace při spuštění běží na pozadí a bez rušivého dialogu; ruční kontrola z nabídky dál zobrazí výsledek.
 - Změna režimu PLAYOFF/LAPS s připojenou bránou čeká na potvrzení nového režimu před odesláním STARTu. Obnova LED a maticových panelů po změně USB nastavení ani samostatný TEST ID-x neblokují hlavní okno.
 - Hlavní okno a USB dialog se přizpůsobují pracovní ploše; USB dialog při nižší výšce zpřístupní obsah svislým posuvníkem.
