@@ -1302,34 +1302,34 @@ class PlayoffApp:
         # font submenu
         font_menu = tk.Menu(self.settings_menu, tearoff=0)
         self.settings_menu.add_cascade(
-            label='Velikost písma',
+            label=self.t('menu.font_size'),
             image=self.menu_icons['font'],
             compound='left',
             menu=font_menu,
         )
         font_menu.add_radiobutton(
-            label='Malé',
+            label=self.t('menu.small'),
             variable=self.font_scale_var,
             value='small',
             command=lambda: self.set_font_scale('small')
         )
 
         font_menu.add_radiobutton(
-            label='Střední',
+            label=self.t('menu.medium'),
             variable=self.font_scale_var,
             value='medium',
             command=lambda: self.set_font_scale('medium')
         )
 
         font_menu.add_radiobutton(
-            label='Velké',
+            label=self.t('menu.large'),
             variable=self.font_scale_var,
             value='large',
             command=lambda: self.set_font_scale('large')
         )
     
         self.settings_menu.add_command(
-            label='Barva pozadí',
+            label=self.t('menu.background_color'),
             image=self.menu_icons['palette'],
             compound='left',
             command=self.choose_canvas_bg,
@@ -1338,20 +1338,20 @@ class PlayoffApp:
         # line width submenu
         lw_menu = tk.Menu(self.settings_menu, tearoff=0)
         self.settings_menu.add_cascade(
-            label='Tloušťka čar',
+            label=self.t('menu.line_width'),
             image=self.menu_icons['line'],
             compound='left',
             menu=lw_menu,
         )
         lw_menu.add_radiobutton(
-            label='Normální',
+            label=self.t('menu.normal'),
             variable=self.line_width_var,
             value=2,
             command=lambda: self.set_line_width(2)
         )
 
         lw_menu.add_radiobutton(
-            label='Silné',
+            label=self.t('menu.thick'),
             variable=self.line_width_var,
             value=4,
             command=lambda: self.set_line_width(4)
@@ -1359,25 +1359,25 @@ class PlayoffApp:
 
         self.settings_menu.add_separator()
         self.settings_menu.add_checkbutton(
-            label='Zamknout úpravy pavouka a výsledků',
+            label=self.t('menu.lock_edits'),
             image=self.menu_icons['lock'],
             compound='left',
             command=self.toggle_lock_edit,
         )
         self.settings_menu.add_command(
-            label='Načíst ze souboru',
+            label=self.t('menu.load_file'),
             image=self.menu_icons['open'],
             compound='left',
             command=self.load_setup,
         )
         self.settings_menu.add_command(
-            label='Uložit do souboru (pouze nastavení)',
+            label=self.t('menu.save_file'),
             image=self.menu_icons['save'],
             compound='left',
             command=self.save_setup,
         )
         self.settings_menu.add_command(
-            label='Uložit do složky (ZIP)',
+            label=self.t('menu.save_zip'),
             image=self.menu_icons['save'],
             compound='left',
             command=self.save_portable_setup,
@@ -1386,44 +1386,44 @@ class PlayoffApp:
         # timer enable
         self.settings_menu.add_separator()        
         self.timer_menu_var = tk.BooleanVar(value=self.enable_timer)
-        self.settings_menu.add_checkbutton(label='Povolit odpočet', variable=self.timer_menu_var, command=self.on_toggle_timer)
+        self.settings_menu.add_checkbutton(label=self.t('menu.enable_countdown'), variable=self.timer_menu_var, command=self.on_toggle_timer)
 
         # timer mode
         timer_mode_menu = tk.Menu(self.settings_menu, tearoff=0)
-        self.settings_menu.add_cascade(label='Režim spuštění odpočtu', menu=timer_mode_menu)
+        self.settings_menu.add_cascade(label=self.t('menu.countdown_start_mode'), menu=timer_mode_menu)
 
         timer_mode_menu.add_radiobutton(
-            label='Spustit odpočet ihned (po START)',
+            label=self.t('menu.countdown_after_start'),
             variable=self.timer_start_mode_var,
             value='start',
             command=lambda: self.set_timer_start_mode('start')
         )
 
         timer_mode_menu.add_radiobutton(
-            label='Spustit odpočet až po semaforu (OK)',
+            label=self.t('menu.countdown_after_ok'),
             variable=self.timer_start_mode_var,
             value='ok',
             command=lambda: self.set_timer_start_mode('ok')
         )
 
         self.settings_menu.add_checkbutton(
-            label='Měřit a zobrazit čas kola',
+            label=self.t('menu.lap_timer'),
             variable=self.lap_timer_var,
             command=self.on_toggle_lap_timer
         )
 
         self.settings_menu.add_checkbutton(
-            label='Odesílat na LED průběžný čas',
+            label=self.t('menu.live_led'),
             variable=self.live_led_var,
             command=self.on_toggle_live_led
         )
         self.settings_menu.add_command(
-            label='Nastavit propagační text',
+            label=self.t('menu.promo_text'),
             command=self.open_promo_text_dialog
         )
 
         led_refresh_menu = tk.Menu(self.settings_menu, tearoff=0)
-        self.settings_menu.add_cascade(label='Rychlost obnovování', menu=led_refresh_menu)
+        self.settings_menu.add_cascade(label=self.t('menu.refresh_rate'), menu=led_refresh_menu)
         for interval in LED_REFRESH_OPTIONS:
             led_refresh_menu.add_radiobutton(
                 label=f"{interval:.1f} s",
@@ -1434,13 +1434,13 @@ class PlayoffApp:
 
         self.settings_menu.add_separator()
         self.settings_menu.add_command(
-            label='USB nastavení – brána a panely',
+            label=self.t('menu.usb_settings'),
             image=self.menu_icons['usb'],
             compound='left',
             command=self.open_usb_dialog,
         )
         self.settings_menu.add_command(
-            label='Zvuky',
+            label=self.t('menu.sounds'),
             image=self.menu_icons['speaker'],
             compound='left',
             command=self.open_sounds_dialog,
@@ -1448,13 +1448,13 @@ class PlayoffApp:
 
         self.settings_menu.add_separator()
         self.settings_menu.add_command(
-            label='Export do PDF PLAYOFF',
+            label=self.t('menu.export_playoff_pdf'),
             image=self.menu_icons['pdf'],
             compound='left',
             command=self.export_pdf,
         )
         self.settings_menu.add_command(
-            label='Export do PDF LAPS',
+            label=self.t('menu.export_laps_pdf'),
             image=self.menu_icons['pdf'],
             compound='left',
             command=self.export_laps_pdf,
@@ -1463,7 +1463,7 @@ class PlayoffApp:
         # Fullscreen mode toggle
         self.fullscreen_var = tk.BooleanVar(value=self.projector_mode)
         self.settings_menu.add_checkbutton(
-            label='Celá obrazovka',
+            label=self.t('menu.fullscreen'),
             image=self.menu_icons['fullscreen'],
             compound='left',
             variable=self.fullscreen_var,
@@ -1471,20 +1471,20 @@ class PlayoffApp:
         )
 
         self.settings_menu.add_command(
-            label='Nápověda',
+            label=self.t('menu.help'),
             image=self.menu_icons['help'],
             compound='left',
             command=self.show_help,
         )
         self.settings_menu.add_command(
-            label='Debug',
+            label=self.t('menu.debug'),
             image=self.menu_icons['debug'],
             compound='left',
             command=self.open_debug_dialog,
         )
         
         self.settings_menu.add_command(
-            label='Kontrola aktualizace',
+            label=self.t('menu.check_updates'),
             image=self.menu_icons['update'],
             compound='left',
             command=self.check_for_update,
