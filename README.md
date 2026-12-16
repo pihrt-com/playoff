@@ -260,7 +260,7 @@ https://www.printables.com/model/1658726-playoff-semaphore-for-robocompetition
 
 # PIHRT.COM
 
-https://pihrt.com/elektronika/493-playoff-app-pro-robovehicle
+https://pihrt.com/clanky/playoff-app-pro-robovehicle
 
 # Code Signing Policy
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.• Committers and reviewers: Martin Pihrt (@pihrt-com)
