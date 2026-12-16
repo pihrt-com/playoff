@@ -11,10 +11,6 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 16. 12. 2026
-
-Složka GitHub `Playoff app` nyní dokončuje vícejazyčné uživatelské rozhraní pro češtinu, slovenštinu, angličtinu a němčinu: volba jazyka pokrývá nabídky, dialogy pro úpravy a export, provozní stavové zprávy, zvuky i okno aktualizace. Všechny jazykové katalogy obsahují shodnou sadu klíčů.
-
 ## Aplikace
 
 Magnetická tabule (takto to nemá vypadat)

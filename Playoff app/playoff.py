@@ -704,7 +704,8 @@ def promo_display_window(text, position, width=7):
 def normalize_usb_port_choice(value):
     """Convert the disabled UI choice to the empty persisted port value."""
     port = str(value or "").strip()
-    if port == USB_PORT_DISABLED_LABEL:
+    disabled_labels = {i18n.translate(language, 'usb.disabled') for language in i18n.LANGUAGES}
+    if port in disabled_labels:
         return ""
     return port
 
@@ -1221,7 +1222,7 @@ class PlayoffApp:
         )
         language_menu = tk.Menu(self.settings_menu, tearoff=0)
         self.language_var = tk.StringVar(value=self.language)
-        self.settings_menu.add_cascade(label=self.t('settings.language'), menu=language_menu)
+        self.settings_menu.add_cascade(label=self.t('settings.language'), image=self.menu_icons['language'], compound='left', menu=language_menu)
         for code in i18n.LANGUAGES:
             language_menu.add_radiobutton(
                 label=self.t(f'language.name.{code}'),
@@ -1754,6 +1755,14 @@ class PlayoffApp:
 
         icons = {}
 
+        language = image()
+        circle(language, 8, 8, 7, '#1976d2')
+        rectangle(language, 1, 7, 15, 8, '#e3f2fd')
+        rectangle(language, 7, 1, 8, 15, '#e3f2fd')
+        for x, y in ((4, 4), (11, 4), (4, 11), (11, 11)):
+            circle(language, x, y, 1, '#ffffff')
+        icons['language'] = language
+
         teams = image()
         circle(teams, 8, 5, 3, '#1976d2')
         circle(teams, 4, 11, 3, '#64b5f6')
@@ -2105,10 +2114,8 @@ class PlayoffApp:
         tk.Label(pre_frame, text=self.t('robo.rank')).grid(row=0, column=1, padx=6, pady=4)
         tk.Label(final_frame, text=self.t('robo.position')).grid(row=0, column=0, padx=6, pady=4)
         tk.Label(final_frame, text=self.t('robo.team_source')).grid(row=0, column=1, padx=6, pady=4)
-        rule_choices = (
-            [f'Pořadí {rank}' for rank in range(1, 65)]
-            + [f'Vítěz předkola {match}' for match in range(1, 9)]
-        )
+        rule_choices = ([self.t('robo.rank_choice', rank=rank) for rank in range(1, 65)]
+                        + [self.t('robo.pre_winner_choice', match=match) for match in range(1, 9)])
         for index, (pre_var, round_var) in enumerate(zip(pre_vars, round_vars), start=1):
             tk.Label(pre_frame, text=str(index)).grid(row=index, column=0, padx=6, pady=1)
             tk.Spinbox(pre_frame, from_=1, to=64, width=8, textvariable=pre_var).grid(
@@ -2128,11 +2135,13 @@ class PlayoffApp:
 
         def parse_round_rule(value):
             value = value.strip()
-            if value.startswith('Pořadí '):
-                return {'source': 'rank', 'rank': int(value.removeprefix('Pořadí ').strip())}
-            if value.startswith('Vítěz předkola '):
-                return {'source': 'pre_winner', 'match': int(value.removeprefix('Vítěz předkola ').strip())}
-            raise ValueError('Vyberte platný zdroj každého slotu osmifinále.')
+            for rank in range(1, 65):
+                if value == self.t('robo.rank_choice', rank=rank):
+                    return {'source': 'rank', 'rank': rank}
+            for match in range(1, 9):
+                if value == self.t('robo.pre_winner_choice', match=match):
+                    return {'source': 'pre_winner', 'match': match}
+            raise ValueError(self.t('robo.invalid_source'))
 
         def save():
             try:
@@ -2142,7 +2151,7 @@ class PlayoffApp:
                 })
                 endpoint = endpoint_var.get().strip()
                 if not endpoint.startswith('https://'):
-                    raise ValueError('Adresa ROBO API musí začínat https://.')
+                    raise ValueError(self.t('robo.invalid_url'))
             except ValueError as error:
                 messagebox.showerror(self.t('robo.settings_title'), str(error), parent=dlg)
                 return
@@ -2166,11 +2175,11 @@ class PlayoffApp:
 
     def _robo_import_structure_error(self):
         if not self.bracket:
-            return 'Nejprve vytvořte pavouka pro 16 týmů.'
+            return self.t('robo.bracket_required')
         if not self.pre_round_enabled or len(self.bracket.pre_rounds) != 1 or len(self.bracket.pre_rounds[0]) != 8:
-            return 'Import vyžaduje zapnuté předkolo s osmi zápasy.'
+            return self.t('robo.pre_round_structure_required')
         if not self.bracket.rounds or len(self.bracket.rounds[0]) != 8:
-            return 'Import vyžaduje osmifinále s osmi zápasy (pavouk pro 16 týmů).'
+            return self.t('robo.round_of_16_structure_required')
         return ''
 
     def open_robo_import_preview(self):
@@ -2199,7 +2208,7 @@ class PlayoffApp:
         competition = plan['competition'] if isinstance(plan['competition'], dict) else {}
         tk.Label(
             dlg,
-            text=f"ROBO {competition.get('year', '—')} · data vytvořena: {format_robo_generated_at(plan['generated_at'])}",
+            text=self.t('robo.preview_created', year=competition.get('year', '—'), created_at=format_robo_generated_at(plan['generated_at'])),
             font=('Arial', 10, 'bold'),
         ).pack(anchor='w', padx=14, pady=(14, 4))
         tk.Label(
@@ -2209,15 +2218,15 @@ class PlayoffApp:
         ).pack(anchor='w', padx=14, pady=(0, 8))
         tables = tk.Frame(dlg)
         tables.pack(fill='both', expand=True, padx=14, pady=4)
-        for title, values in (('Předkolo', plan['pre_round']), ('Osmifinále', plan['round_1'])):
+        for title, values in ((self.t('robo.pre_round'), plan['pre_round']), (self.t('robo.round_of_16'), plan['round_1'])):
             frame = tk.LabelFrame(tables, text=title)
             frame.pack(side='left', fill='both', expand=True, padx=5)
             for index, value in enumerate(values, start=1):
-                if title == 'Předkolo':
-                    label = f"Pořadí {plan['rules']['pre_round'][index - 1]} → tým {value}"
+                if title == self.t('robo.pre_round'):
+                    label = self.t('robo.rank_team', rank=plan['rules']['pre_round'][index - 1], team=value)
                 else:
                     rule_label = robo_import_rule_label(plan['rules']['round_1'][index - 1])
-                    label = f"{rule_label} → tým {value}" if value else f"{rule_label} → prázdné"
+                    label = self.t('robo.rule_team', rule=rule_label, team=value) if value else self.t('robo.rule_empty', rule=rule_label)
                 tk.Label(frame, text=f'{index:>2}. {label}', anchor='w').pack(fill='x', padx=10, pady=1)
 
         structure_error = self._robo_import_structure_error()
@@ -2244,7 +2253,7 @@ class PlayoffApp:
 
     def apply_robo_import_plan(self, plan):
         if not self.pre_round_enabled:
-            raise ValueError('Import z ROBO nelze provést při vypnutém předkole.')
+            raise ValueError(self.t('robo.pre_round_required'))
         structure_error = self._robo_import_structure_error()
         if structure_error:
             raise ValueError(structure_error)
@@ -3732,6 +3741,8 @@ class PlayoffApp:
         The active dialog is the four-panel implementation below. New changes
         must target ``open_usb_dialog``.
         """
+        return self.open_usb_dialog()
+
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
         dlg.title("USB spojení")
@@ -4188,15 +4199,18 @@ class PlayoffApp:
         ).pack(anchor="w", pady=(0, 8))
 
         ports = self.usb.list_ports() if self.usb else []
-        choices = [USB_PORT_DISABLED_LABEL, *ports]
-        gate_port_var = tk.StringVar(value=usb_port_choice(self.usb_port))
+        disabled_label = self.t('usb.disabled')
+        def display_port_choice(port):
+            return str(port or '').strip() or disabled_label
+        choices = [disabled_label, *ports]
+        gate_port_var = tk.StringVar(value=display_port_choice(self.usb_port))
         gate_baud_var = tk.StringVar(value=str(self.usb_baud))
         timeout_var = tk.StringVar(value=str(self.usb_timeout))
         panel_specs = (
-            (1, "Sedmisegmentový displej ID-1", "display_port_a", "display_baud_a", "display_content_a"),
-            (2, "Sedmisegmentový displej ID-2", "display_port_b", "display_baud_b", "display_content_b"),
-            (3, "Maticový displej ID-3", "matrix_port_a", "matrix_baud_a", "matrix_content_a"),
-            (4, "Maticový displej ID-4", "matrix_port_b", "matrix_baud_b", "matrix_content_b"),
+            (1, self.t('usb.seven_segment_panel', display_id=1), "display_port_a", "display_baud_a", "display_content_a"),
+            (2, self.t('usb.seven_segment_panel', display_id=2), "display_port_b", "display_baud_b", "display_content_b"),
+            (3, self.t('usb.matrix_panel', display_id=3), "matrix_port_a", "matrix_baud_a", "matrix_content_a"),
+            (4, self.t('usb.matrix_panel', display_id=4), "matrix_port_b", "matrix_baud_b", "matrix_content_b"),
         )
         port_vars = {}
         baud_vars = {}
@@ -4218,22 +4232,23 @@ class PlayoffApp:
         panels_box.pack(fill="x", pady=6)
         tk.Label(panels_box, text=self.t('usb.panel'), font=("Arial", 9, "bold")).grid(row=0, column=0, sticky="w", padx=4)
         tk.Label(panels_box, text=self.t('usb.com_port'), font=("Arial", 9, "bold")).grid(row=0, column=1, sticky="w", padx=4)
-        tk.Label(panels_box, text="Baud", font=("Arial", 9, "bold")).grid(row=0, column=2, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.panel_baud'), font=("Arial", 9, "bold")).grid(row=0, column=2, sticky="w", padx=4)
         tk.Label(panels_box, text=self.t('usb.timeout'), font=("Arial", 9, "bold")).grid(row=0, column=3, sticky="w", padx=4)
         tk.Label(panels_box, text=self.t('usb.scroll_ms'), font=("Arial", 9, "bold")).grid(row=0, column=4, sticky="w", padx=4)
-        tk.Label(panels_box, text="PLAYOFF", font=("Arial", 9, "bold")).grid(row=0, column=5, sticky="w", padx=4)
-        tk.Label(panels_box, text="LAPS", font=("Arial", 9, "bold")).grid(row=0, column=6, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.mode_playoff'), font=("Arial", 9, "bold")).grid(row=0, column=5, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.mode_laps'), font=("Arial", 9, "bold")).grid(row=0, column=6, sticky="w", padx=4)
         for row, (display_id, title, port_name, baud_name, content_name) in enumerate(panel_specs, start=1):
-            port_vars[display_id] = tk.StringVar(value=usb_port_choice(getattr(self, port_name)))
+            port_vars[display_id] = tk.StringVar(value=display_port_choice(getattr(self, port_name)))
             baud_vars[display_id] = tk.StringVar(value=str(getattr(self, baud_name)))
             timeout_name = {1: "display_timeout_a", 2: "display_timeout_b", 3: "matrix_timeout_a", 4: "matrix_timeout_b"}[display_id]
             panel_timeout_vars[display_id] = tk.StringVar(value=str(getattr(self, timeout_name)))
             scroll_speed_vars[display_id] = tk.StringVar(value=str(self.panel_scroll_speed(display_id)))
-            playoff_content_vars[display_id] = tk.StringVar(value=PANEL_CONTENT_LABELS[self.panel_content(display_id, "playoff")])
-            laps_content_vars[display_id] = tk.StringVar(value=PANEL_CONTENT_LABELS[self.panel_content(display_id, "laps")])
-            content_labels = list(PANEL_CONTENT_LABELS.values())
+            content_labels_by_key = {key: self.t(f'panel.{key}') for key in PANEL_CONTENT_LABELS}
+            playoff_content_vars[display_id] = tk.StringVar(value=content_labels_by_key[self.panel_content(display_id, "playoff")])
+            laps_content_vars[display_id] = tk.StringVar(value=content_labels_by_key[self.panel_content(display_id, "laps")])
+            content_labels = list(content_labels_by_key.values())
             if display_id in (1, 2):
-                content_labels = [PANEL_CONTENT_LABELS[key] for key in PANEL_CONTENT_LABELS if key not in PANEL_COMBINED_CONTENTS]
+                content_labels = [content_labels_by_key[key] for key in PANEL_CONTENT_LABELS if key not in PANEL_COMBINED_CONTENTS]
             tk.Label(panels_box, text=title).grid(row=row, column=0, padx=4, pady=4, sticky="w")
             combo = ttk.Combobox(panels_box, textvariable=port_vars[display_id], values=choices, state="readonly", width=18)
             combo.grid(row=row, column=1, padx=4, pady=4, sticky="w")
@@ -4264,7 +4279,7 @@ class PlayoffApp:
 
         def selected_content(display_id, mode):
             label = (playoff_content_vars if mode == "playoff" else laps_content_vars)[display_id].get()
-            for key, candidate in PANEL_CONTENT_LABELS.items():
+            for key, candidate in content_labels_by_key.items():
                 if candidate == label:
                     return key
             return "countdown"
@@ -4285,7 +4300,7 @@ class PlayoffApp:
             return assigned
 
         def refresh_ports():
-            values = [USB_PORT_DISABLED_LABEL, *(self.usb.list_ports() if self.usb else [])]
+            values = [disabled_label, *(self.usb.list_ports() if self.usb else [])]
             for combo in port_combos:
                 combo["values"] = values
 
@@ -5127,7 +5142,7 @@ class PlayoffApp:
         entry.focus_set()
         tk.Label(
             dlg,
-            text=f"Například ROBO2026. Nejvýše {PROMO_TEXT_MAX_LENGTH} znaků bez diakritiky; prázdný text PROMO vypne.",
+            text=self.t('promo.example_hint', maximum=PROMO_TEXT_MAX_LENGTH),
             fg="#555555",
             wraplength=480,
             justify="left",
@@ -5138,8 +5153,8 @@ class PlayoffApp:
             text=self.t('promo.display_mode_label'),
             font=("Arial", 10, "bold"),
         ).pack(anchor="w", padx=18, pady=(2, 4))
-        mode_by_label = {label: mode for mode, label in PROMO_MODE_LABELS.items()}
-        mode_var = tk.StringVar(value=PROMO_MODE_LABELS[self.promo_mode])
+        mode_by_label = {self.t(f'promo.mode.{mode}'): mode for mode in PROMO_MODE_LABELS}
+        mode_var = tk.StringVar(value=self.t(f'promo.mode.{self.promo_mode}'))
         mode_combo = ttk.Combobox(
             dlg,
             textvariable=mode_var,
@@ -5155,8 +5170,7 @@ class PlayoffApp:
         def update_speed_label(*_args):
             interval = normalize_promo_scroll_ms(speed_var.get())
             speed_label_var.set(
-                f"Rychlost posuvu: {1000 / interval:.1f} znaků/s ({interval} ms)"
-                .replace(".", ",")
+                self.t('promo.speed_value', characters=1000 / interval, milliseconds=interval)
             )
 
         tk.Label(
@@ -6333,7 +6347,7 @@ class PlayoffApp:
             "- V horní liště se zobrazuje aktuální datum a čas v reálném čase\n"
         )
 
-        text.insert("1.0", help_text)
+        text.insert("1.0", self.t('help.content'))
         repository_url = "https://github.com/pihrt-com/playoff"
         link_start = text.search(repository_url, "1.0", tk.END)
         if link_start:
