@@ -94,5 +94,14 @@
   "teams.clear_all": "Alles löschen",
   "teams.import_excel": "Aus Excel importieren",
   "teams.export_excel": "Nach Excel exportieren",
-  "common.confirmation": "Bestätigung"
+  "common.confirmation": "Bestätigung",
+  "usb.title": "USB-Verbindung und Anzeigen",
+  "usb.test_hint": "TEST ID verwendet sofort den gewählten COM-Port; Speichern übernimmt die Einstellungen dauerhaft.",
+  "usb.gate": "Zeitmessungstor",
+  "usb.baud": "Baud:",
+  "usb.timeout": "Timeout (s):",
+  "usb.panels": "LED-Anzeigen",
+  "usb.panel": "Anzeige",
+  "usb.com_port": "COM-Port",
+  "usb.scroll_ms": "Scrollen (ms)"
 }

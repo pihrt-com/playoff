@@ -4150,7 +4150,7 @@ class PlayoffApp:
         """Configure the gate plus two seven-segment and two matrix panels."""
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("USB spojení a panely")
+        dlg.title(self.t('usb.title'))
         dlg.transient(self.root)
         dlg.grab_set()
         screen_w = dlg.winfo_screenwidth()
@@ -4182,7 +4182,7 @@ class PlayoffApp:
         outer.configure(padx=12, pady=12)
         tk.Label(
             outer,
-            text="TEST ID použije ihned právě vybraný COM port a rychlost; Uložit je potřeba jen pro trvalé zapamatování nastavení.",
+            text=self.t('usb.test_hint'),
             justify="left",
             fg="#555555",
         ).pack(anchor="w", pady=(0, 8))
@@ -4206,21 +4206,21 @@ class PlayoffApp:
         laps_content_vars = {}
         port_combos = []
 
-        gate_box = tk.LabelFrame(outer, text="Měřící brána", padx=8, pady=6)
+        gate_box = tk.LabelFrame(outer, text=self.t('usb.gate'), padx=8, pady=6)
         gate_box.pack(fill="x", pady=(0, 6))
         ttk.Combobox(gate_box, textvariable=gate_port_var, values=choices, state="readonly", width=18).grid(row=0, column=0, padx=4, pady=2, sticky="w")
-        tk.Label(gate_box, text="Baud:").grid(row=0, column=1, padx=(18, 2), sticky="e")
+        tk.Label(gate_box, text=self.t('usb.baud')).grid(row=0, column=1, padx=(18, 2), sticky="e")
         tk.Entry(gate_box, textvariable=gate_baud_var, width=9).grid(row=0, column=2, padx=4, sticky="w")
-        tk.Label(gate_box, text="Timeout (s):").grid(row=0, column=3, padx=(18, 2), sticky="e")
+        tk.Label(gate_box, text=self.t('usb.timeout')).grid(row=0, column=3, padx=(18, 2), sticky="e")
         tk.Entry(gate_box, textvariable=timeout_var, width=7).grid(row=0, column=4, padx=4, sticky="w")
 
-        panels_box = tk.LabelFrame(outer, text="LED panely", padx=8, pady=6)
+        panels_box = tk.LabelFrame(outer, text=self.t('usb.panels'), padx=8, pady=6)
         panels_box.pack(fill="x", pady=6)
-        tk.Label(panels_box, text="Panel", font=("Arial", 9, "bold")).grid(row=0, column=0, sticky="w", padx=4)
-        tk.Label(panels_box, text="COM port", font=("Arial", 9, "bold")).grid(row=0, column=1, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.panel'), font=("Arial", 9, "bold")).grid(row=0, column=0, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.com_port'), font=("Arial", 9, "bold")).grid(row=0, column=1, sticky="w", padx=4)
         tk.Label(panels_box, text="Baud", font=("Arial", 9, "bold")).grid(row=0, column=2, sticky="w", padx=4)
-        tk.Label(panels_box, text="Timeout (s)", font=("Arial", 9, "bold")).grid(row=0, column=3, sticky="w", padx=4)
-        tk.Label(panels_box, text="Posun (ms)", font=("Arial", 9, "bold")).grid(row=0, column=4, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.timeout'), font=("Arial", 9, "bold")).grid(row=0, column=3, sticky="w", padx=4)
+        tk.Label(panels_box, text=self.t('usb.scroll_ms'), font=("Arial", 9, "bold")).grid(row=0, column=4, sticky="w", padx=4)
         tk.Label(panels_box, text="PLAYOFF", font=("Arial", 9, "bold")).grid(row=0, column=5, sticky="w", padx=4)
         tk.Label(panels_box, text="LAPS", font=("Arial", 9, "bold")).grid(row=0, column=6, sticky="w", padx=4)
         for row, (display_id, title, port_name, baud_name, content_name) in enumerate(panel_specs, start=1):
@@ -4455,8 +4455,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(outer)
         buttons.pack(pady=8)
-        tk.Button(buttons, text="Uložit", width=12, command=save_settings).pack(side="left", padx=5)
-        tk.Button(buttons, text="Zrušit", width=12, command=dlg.destroy).pack(side="left", padx=5)
+        tk.Button(buttons, text=self.t('common.save'), width=12, command=save_settings).pack(side="left", padx=5)
+        tk.Button(buttons, text=self.t('common.cancel'), width=12, command=dlg.destroy).pack(side="left", padx=5)
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
 

@@ -94,5 +94,14 @@
   "teams.clear_all": "Vymazať všetko",
   "teams.import_excel": "Import z Excelu",
   "teams.export_excel": "Export do Excelu",
-  "common.confirmation": "Potvrdenie"
+  "common.confirmation": "Potvrdenie",
+  "usb.title": "USB spojenie a panely",
+  "usb.test_hint": "TEST ID použije vybraný COM port; Uložiť slúži na trvalé zapamätanie.",
+  "usb.gate": "Meracia brána",
+  "usb.baud": "Baud:",
+  "usb.timeout": "Timeout (s):",
+  "usb.panels": "LED panely",
+  "usb.panel": "Panel",
+  "usb.com_port": "COM port",
+  "usb.scroll_ms": "Posun (ms)"
 }

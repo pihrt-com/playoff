@@ -94,5 +94,14 @@
   "teams.clear_all": "Delete all",
   "teams.import_excel": "Import from Excel",
   "teams.export_excel": "Export to Excel",
-  "common.confirmation": "Confirmation"
+  "common.confirmation": "Confirmation",
+  "usb.title": "USB connection and panels",
+  "usb.test_hint": "TEST ID immediately uses the selected COM port and speed; Save is only needed to retain settings.",
+  "usb.gate": "Timing gate",
+  "usb.baud": "Baud:",
+  "usb.timeout": "Timeout (s):",
+  "usb.panels": "LED panels",
+  "usb.panel": "Panel",
+  "usb.com_port": "COM port",
+  "usb.scroll_ms": "Scroll (ms)"
 }
