@@ -1218,6 +1218,16 @@ class PlayoffApp:
             compound='left',
             command=self.open_competition_setup_guide,
         )
+        language_menu = tk.Menu(self.settings_menu, tearoff=0)
+        self.language_var = tk.StringVar(value=self.language)
+        self.settings_menu.add_cascade(label=self.t('settings.language'), menu=language_menu)
+        for code in i18n.LANGUAGES:
+            language_menu.add_radiobutton(
+                label=self.t(f'language.name.{code}'),
+                variable=self.language_var,
+                value=code,
+                command=self.change_language,
+            )
         self.settings_menu.add_command(
             label=self.t('menu.team_count'),
             image=self.menu_icons['teams'],
@@ -3415,7 +3425,7 @@ class PlayoffApp:
     def open_team_naming_dialog(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Pojmenování týmů")
+        dlg.title(self.t('teams.title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.geometry("1200x620")
@@ -3459,7 +3469,7 @@ class PlayoffApp:
         scroll_frame.bind("<MouseWheel>", scroll_with_wheel)
 
         # --- HEADS ---
-        headers = ("ID týmu", "Škola / adresa školy", "Jméno soutěžícího", "Nejlepší čas jízdy", "Akce")
+        headers = tuple(self.t(key) for key in ('teams.id', 'teams.school', 'teams.participant', 'teams.best_time', 'teams.actions'))
         for column, header in enumerate(headers):
             tk.Label(scroll_frame, text=header, font=("Arial", 10, "bold")).grid(row=0, column=column, padx=5, pady=5)
 
@@ -3520,7 +3530,7 @@ class PlayoffApp:
             refresh_table()
 
         def clear_all_rows():
-            if not messagebox.askyesno("Potvrzení", "Opravdu chceš smazat všechny záznamy?"):
+            if not messagebox.askyesno(self.t('common.confirmation'), self.t('teams.clear_confirmation')):
                 return
             self.team_names.clear()
             refresh_table()
@@ -3539,9 +3549,9 @@ class PlayoffApp:
 
             wb = Workbook()
             ws = wb.active
-            ws.title = "Pojmenování týmů"
+            ws.title = self.t('teams.title')
 
-            ws.append(["ID týmu", "Škola / adresa školy", "Jméno soutěžícího", "Nejlepší čas jízdy"])
+            ws.append([self.t(key) for key in ('teams.id', 'teams.school', 'teams.participant', 'teams.best_time')])
 
             for item in self.team_names:
                 ws.append(self.team_export_row(item))
@@ -3572,17 +3582,17 @@ class PlayoffApp:
         btn_frame = tk.Frame(dlg)
         btn_frame.pack(fill="x", pady=8)
 
-        tk.Button(btn_frame, text="Přidat řádek", command=add_row).pack(side="left", padx=5)
-        tk.Button(btn_frame, text="Smazat vše", command=clear_all_rows).pack(side="left", padx=5)
-        tk.Button(btn_frame, text="Import z Excelu", command=import_from_excel).pack(side="left", padx=5)
-        tk.Button(btn_frame, text="Export do Excelu", command=export_to_excel).pack(side="left", padx=5)
+        tk.Button(btn_frame, text=self.t('teams.add_row'), command=add_row).pack(side="left", padx=5)
+        tk.Button(btn_frame, text=self.t('teams.clear_all'), command=clear_all_rows).pack(side="left", padx=5)
+        tk.Button(btn_frame, text=self.t('teams.import_excel'), command=import_from_excel).pack(side="left", padx=5)
+        tk.Button(btn_frame, text=self.t('teams.export_excel'), command=export_to_excel).pack(side="left", padx=5)
 
         def on_save():
             dlg.destroy()
             self.redraw()
 
-        tk.Button(btn_frame, text="Uložit", command=on_save).pack(side="right", padx=5)
-        tk.Button(btn_frame, text="Storno", command=dlg.destroy).pack(side="right", padx=5)
+        tk.Button(btn_frame, text=self.t('common.save'), command=on_save).pack(side="right", padx=5)
+        tk.Button(btn_frame, text=self.t('common.cancel'), command=dlg.destroy).pack(side="right", padx=5)
 
         refresh_table()
         self.root.wait_window(dlg)
@@ -5374,6 +5384,21 @@ class PlayoffApp:
     def t(self, key, **values):
         """Translate a stable UI key for the selected interface language."""
         return i18n.translate(getattr(self, 'language', i18n.DEFAULT_LANGUAGE), key, **values)
+
+    def change_language(self):
+        language = i18n.normalize_language(self.language_var.get())
+        if language == self.language:
+            return
+        self.language = language
+        self.persist_user_settings(language=language)
+        messagebox.showinfo(self.t('language.dialog.title'), self.t('language.restart_required'), parent=self.root)
+        command = [sys.executable]
+        if getattr(sys, 'frozen', False):
+            command = [sys.executable]
+        else:
+            command.append(os.path.abspath(__file__))
+        subprocess.Popen(command, close_fds=True)
+        self.root.destroy()
 
     def update_timer_visibility(self):
         try:
