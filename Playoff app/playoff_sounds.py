@@ -10,25 +10,42 @@ import struct
 import tempfile
 import threading
 import wave
+import i18n
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile, is_zipfile
 
 
-BUILTINS = {"short": ("Krátké pípnutí", 0.12), "long": ("Dlouhé pípnutí", 0.55)}
-EVENTS = {
-    "click": "Provozní kliknutí",
-    "start": "PLAYOFF · START závodu",
-    "start_error": "PLAYOFF · START – chyba spojení",
-    "playoff_end": "PLAYOFF · Vypršení odpočtu",
-    "promo": "Zapnutí PROMO",
-    "laps_end": "LAPS · Vypršení odpočtu",
-    "laps_warning": "LAPS · Upozornění před vypršením",
-}
-for device in ("GATE", "ID1", "ID2", "ID3", "ID4"):
-    EVENTS[f"{device}_lost"] = f"{device} · Výpadek USB"
-    EVENTS[f"{device}_restored"] = f"{device} · Obnovení USB"
+_LANGUAGE = "cs"
+
+def set_language(language):
+    """Set UI language for labels and errors returned by this module."""
+    global _LANGUAGE, BUILTINS, EVENTS
+    _LANGUAGE = i18n.normalize_language(language)
+    if "BUILTINS" in globals():
+        BUILTINS = builtin_sounds()
+        EVENTS = event_labels()
+
+
+def _t(key, **values):
+    return i18n.translate(_LANGUAGE, f"sounds.module.{key}", **values)
+
+
+def builtin_sounds():
+    return {"short": (_t("short"), 0.12), "long": (_t("long"), 0.55)}
+
+
+def event_labels():
+    events = {key: _t(key) for key in ("click", "start", "start_error", "playoff_end", "promo", "laps_end", "laps_warning")}
+    for device in ("GATE", "ID1", "ID2", "ID3", "ID4"):
+        events[f"{device}_lost"] = f"{device} · {_t('lost')}"
+        events[f"{device}_restored"] = f"{device} · {_t('restored')}"
+    return events
+
+
+BUILTINS = builtin_sounds()
+EVENTS = event_labels()
 
 SOUND_ID = re.compile(r"[0-9a-f]{64}--[\w -]{1,60}\.(?:wav|mp3)")
 MEDIA_LIMIT = 64 * 1024 * 1024
@@ -89,11 +106,11 @@ def add_sound(source):
     source = Path(source)
     suffix = source.suffix.lower()
     if suffix not in (".wav", ".mp3"):
-        raise ValueError("Vyberte soubor WAV nebo MP3.")
+        raise ValueError(_t("invalid_file"))
     with source.open("rb") as handle:
         data = handle.read(MEDIA_LIMIT + 1)
     if not data or len(data) > MEDIA_LIMIT:
-        raise ValueError("Zvuk musí mít velikost mezi 1 bajtem a 64 MiB.")
+        raise ValueError(_t("file_size"))
     name = re.sub(r"[^\w -]", "_", source.stem)[:60].strip() or "Zvuk"
     sound = f"{hashlib.sha256(data).hexdigest()}--{name}{suffix}"
     write_bytes(media_root() / "sounds" / sound, data)
@@ -114,10 +131,10 @@ def add_sounds(sources):
 def sound_path(sound):
     if sound not in BUILTINS:
         if not SOUND_ID.fullmatch(sound):
-            raise ValueError("Neplatný zvuk.")
+            raise ValueError(_t("invalid_sound"))
         path = media_root() / "sounds" / sound
         if not path.is_file():
-            raise FileNotFoundError("Zvuk chybí. Načtěte nastavení ze ZIPu nebo ho přidejte do úložiště.")
+            raise FileNotFoundError(_t("sound_missing"))
         return path
 
     path = media_root() / "builtins" / f"{sound}.wav"
@@ -150,7 +167,7 @@ class SoundPlayer:
         self.pending = {job for job in self.pending if not job.done()}
         if len(self.pending) >= MAX_SIMULTANEOUS_SOUNDS:
             job = Future()
-            job.set_exception(RuntimeError("Přehrávač je vytížený. Zkuste to znovu."))
+            job.set_exception(RuntimeError(_t("busy")))
         else:
             job = self.executor.submit(self._play, sound, volume, self.stopping)
             self.pending.add(job)
@@ -174,7 +191,7 @@ class SoundPlayer:
             return
         path = sound_path(sound)
         if os.name != "nt":
-            raise RuntimeError("Přehrávání vyžaduje Windows.")
+            raise RuntimeError(_t("windows"))
         api = ctypes.windll.winmm
         alias = f"playoff{uuid4().hex}"
 
@@ -183,7 +200,7 @@ class SoundPlayer:
             code = api.mciSendStringW(value, reply, len(reply), None)
             if code:
                 api.mciGetErrorStringW(code, reply, len(reply))
-                raise RuntimeError(reply.value or f"Chyba přehrávání ({code})")
+                raise RuntimeError(reply.value or _t("playback", code=code))
             return reply.value
 
         command(f'open "{path}" type mpegvideo alias {alias}')
@@ -210,14 +227,14 @@ def save_portable_setup(filename, settings, background=None):
     referenced = {item["sound"] for item in normalize_sounds(settings.get("sounds")).values()}
     missing = referenced - BUILTINS.keys() - {path.name for path in sounds}
     if missing:
-        raise ValueError("Některý přiřazený zvuk chybí v úložišti.")
+        raise ValueError(_t("assigned_missing"))
     data = json.dumps(dict(settings, bg_path=None, portable_setup=1), ensure_ascii=False, indent=2).encode("utf-8")
     image = BytesIO()
     if background is not None:
         background.save(image, format="PNG")
     sizes = [len(data), image.tell(), *(path.stat().st_size for path in sounds)]
     if sum(sizes) > ARCHIVE_LIMIT or max(sizes) > MEDIA_LIMIT:
-        raise ValueError("Přenosné nastavení překračuje povolenou velikost souborů.")
+        raise ValueError(_t("portable_large"))
     filename = Path(filename)
     with tempfile.NamedTemporaryFile(dir=filename.parent, delete=False) as output:
         temporary = Path(output.name)
@@ -238,7 +255,7 @@ def load_setup_file(filename):
         with open(filename, encoding="utf-8-sig") as file:
             data = json.load(file)
         if not isinstance(data, dict):
-            raise ValueError("Nastavení musí být objekt JSON.")
+            raise ValueError(_t("settings_object"))
         return data
 
     with ZipFile(filename) as archive:
@@ -246,21 +263,21 @@ def load_setup_file(filename):
         names = {entry.filename for entry in entries}
         if (len({name.casefold() for name in names}) != len(entries) or "settings.json" not in names
                 or sum(entry.file_size for entry in entries) > ARCHIVE_LIMIT):
-            raise ValueError("ZIP má neplatnou strukturu nebo velikost.")
+            raise ValueError(_t("zip_structure"))
         for entry in entries:
             name = entry.filename
             valid = name in ("settings.json", "background.png") or (
                 name.startswith("sounds/") and SOUND_ID.fullmatch(name[7:])
             )
             if not valid or entry.file_size > MEDIA_LIMIT:
-                raise ValueError("ZIP obsahuje nepovolenou položku nebo příliš velký soubor.")
+                raise ValueError(_t("zip_item"))
 
         data = json.loads(archive.read("settings.json"))
         if not isinstance(data, dict) or data.get("portable_setup") != 1:
-            raise ValueError("ZIP není přenosné nastavení Playoff.")
+            raise ValueError(_t("zip_setup"))
         referenced = {item["sound"] for item in normalize_sounds(data.get("sounds")).values()}
         if any(f"sounds/{sound}" not in names for sound in referenced - BUILTINS.keys()):
-            raise ValueError("V ZIPu chybí přiřazený zvuk.")
+            raise ValueError(_t("zip_sound"))
 
         data["bg_path"] = None
         assets = {}
@@ -276,7 +293,7 @@ def load_setup_file(filename):
             if name.startswith("sounds/"):
                 content = archive.read(name)
                 if hashlib.sha256(content).hexdigest() != name[7:71]:
-                    raise ValueError("Poškozený zvuk v ZIPu.")
+                    raise ValueError(_t("zip_corrupt"))
                 assets[media_root() / name] = content
         for path, content in assets.items():
             if not path.exists() or path.read_bytes() != content:

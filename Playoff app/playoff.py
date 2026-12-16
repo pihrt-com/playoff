@@ -878,6 +878,7 @@ class Bracket:
 class PlayoffApp:
     def __init__(self, root):
         self.language = load_saved_language()
+        sounds.set_language(self.language)
         self.sound_settings = sounds.normalize_sounds(None)
         self.laps_sound_warning_seconds = 10
         self.laps_sound_warning_played = False
@@ -1543,7 +1544,7 @@ class PlayoffApp:
         # Start button
         self.start_btn = tk.Button(
             toolbar,
-            text='Start',
+            text=self.t('common.start'),
             command=self.on_start,
             font=("Arial", 12, "bold"),   # ← larger and bold text
             padx=15,                      # ← horizontal padding
@@ -1901,21 +1902,21 @@ class PlayoffApp:
         """Show live USB state, detected COM ports and the application event log."""
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Debug – Playoff")
+        dlg.title(self.t('debug.title'))
         dlg.transient(self.root)
         dlg.geometry("1050x700")
 
         outer = tk.Frame(dlg)
         outer.pack(fill="both", expand=True, padx=10, pady=10)
-        summary_var = tk.StringVar(value="Načítám stav USB…")
+        summary_var = tk.StringVar(value=self.t('debug.loading_usb'))
         tk.Label(outer, textvariable=summary_var, justify="left", anchor="w", font=("Consolas", 10)).pack(fill="x")
 
-        ports_frame = tk.LabelFrame(outer, text="Nalezené COM porty", padx=6, pady=5)
+        ports_frame = tk.LabelFrame(outer, text=self.t('debug.detected_ports'), padx=6, pady=5)
         ports_frame.pack(fill="x", pady=(8, 6))
         ports_text = tk.Text(ports_frame, height=6, wrap="none", font=("Consolas", 9), state="disabled")
         ports_text.pack(fill="x")
 
-        log_frame = tk.LabelFrame(outer, text="Události programu a USB", padx=6, pady=5)
+        log_frame = tk.LabelFrame(outer, text=self.t('debug.events'), padx=6, pady=5)
         log_frame.pack(fill="both", expand=True, pady=(0, 8))
         scrollbar = tk.Scrollbar(log_frame)
         scrollbar.pack(side="right", fill="y")
@@ -1951,17 +1952,17 @@ class PlayoffApp:
 
         buttons = tk.Frame(outer)
         buttons.pack(fill="x", side="bottom")
-        tk.Button(buttons, text="Vymazat historii", command=clear_log).pack(side="left")
-        tk.Button(buttons, text="Ověřit USB (PING)", command=probe_usb).pack(side="left", padx=6)
-        tk.Button(buttons, text="Zavřít", command=dlg.destroy).pack(side="right")
+        tk.Button(buttons, text=self.t('debug.clear_history'), command=clear_log).pack(side="left")
+        tk.Button(buttons, text=self.t('debug.test_usb'), command=probe_usb).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.close'), command=dlg.destroy).pack(side="right")
 
         def refresh():
             if not dlg.winfo_exists():
                 return
             snapshot = self.usb.diagnostic_snapshot() if self.usb else None
             if snapshot is None:
-                summary_var.set("USB modul není dostupný.")
-                port_lines = ["USB modul není dostupný."]
+                summary_var.set(self.t('debug.usb_missing'))
+                port_lines = [self.t('debug.usb_missing')]
             else:
                 gate = snapshot["gate"]
                 panel_parts = []
@@ -1977,7 +1978,7 @@ class PlayoffApp:
                 port_lines = [
                     f"{port['device']:<8} {port['description']:<35} VID:PID={port['vid'] or '-'}:{port['pid'] or '-'}  S/N={port['serial_number'] or '-'}"
                     for port in snapshot["available_ports"]
-                ] or ["Žádný COM port nebyl nalezen."]
+                ] or [self.t('debug.no_ports')]
             ports_text.config(state="normal")
             ports_text.delete("1.0", tk.END)
             ports_text.insert("1.0", "\n".join(port_lines))
@@ -2069,7 +2070,7 @@ class PlayoffApp:
     def open_robo_import_settings(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Import online z ROBO')
+        dlg.title(self.t('robo.import_title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.geometry('900x650')
@@ -2083,27 +2084,27 @@ class PlayoffApp:
 
         form = tk.Frame(dlg)
         form.pack(fill='x', padx=14, pady=(14, 6))
-        tk.Label(form, text='Adresa ROBO API:').grid(row=0, column=0, sticky='w', pady=4)
+        tk.Label(form, text=self.t('robo.api_url')).grid(row=0, column=0, sticky='w', pady=4)
         tk.Entry(form, textvariable=endpoint_var, width=72).grid(row=0, column=1, sticky='ew', pady=4)
-        tk.Label(form, text='Klíč pro API:').grid(row=1, column=0, sticky='w', pady=4)
+        tk.Label(form, text=self.t('robo.api_key')).grid(row=1, column=0, sticky='w', pady=4)
         tk.Entry(form, textvariable=api_key_var, width=72, show='•').grid(row=1, column=1, sticky='ew', pady=4)
         form.columnconfigure(1, weight=1)
 
         tk.Label(
             dlg,
-            text='Pravidlo určuje pořadí 16 slotů předkola a 16 slotů osmifinále.',
+            text=self.t('robo.rules_description'),
             anchor='w',
         ).pack(fill='x', padx=14, pady=(4, 2))
         tables = tk.Frame(dlg)
         tables.pack(fill='both', expand=True, padx=14, pady=6)
-        pre_frame = tk.LabelFrame(tables, text='Předkolo')
-        final_frame = tk.LabelFrame(tables, text='Osmifinále')
+        pre_frame = tk.LabelFrame(tables, text=self.t('robo.pre_round'))
+        final_frame = tk.LabelFrame(tables, text=self.t('robo.round_of_16'))
         pre_frame.pack(side='left', fill='both', expand=True, padx=(0, 6))
         final_frame.pack(side='left', fill='both', expand=True, padx=(6, 0))
-        tk.Label(pre_frame, text='Pozice').grid(row=0, column=0, padx=6, pady=4)
-        tk.Label(pre_frame, text='Pořadí').grid(row=0, column=1, padx=6, pady=4)
-        tk.Label(final_frame, text='Pozice').grid(row=0, column=0, padx=6, pady=4)
-        tk.Label(final_frame, text='Zdroj týmu').grid(row=0, column=1, padx=6, pady=4)
+        tk.Label(pre_frame, text=self.t('robo.position')).grid(row=0, column=0, padx=6, pady=4)
+        tk.Label(pre_frame, text=self.t('robo.rank')).grid(row=0, column=1, padx=6, pady=4)
+        tk.Label(final_frame, text=self.t('robo.position')).grid(row=0, column=0, padx=6, pady=4)
+        tk.Label(final_frame, text=self.t('robo.team_source')).grid(row=0, column=1, padx=6, pady=4)
         rule_choices = (
             [f'Pořadí {rank}' for rank in range(1, 65)]
             + [f'Vítěz předkola {match}' for match in range(1, 9)]
@@ -2143,7 +2144,7 @@ class PlayoffApp:
                 if not endpoint.startswith('https://'):
                     raise ValueError('Adresa ROBO API musí začínat https://.')
             except ValueError as error:
-                messagebox.showerror('Nastavení importu ROBO', str(error), parent=dlg)
+                messagebox.showerror(self.t('robo.settings_title'), str(error), parent=dlg)
                 return
             self.robo_import_endpoint = endpoint
             self.robo_import_api_key = api_key_var.get().strip()
@@ -2157,9 +2158,9 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(fill='x', padx=14, pady=(2, 14))
-        tk.Button(buttons, text='Obnovit výchozí klíč', command=restore_defaults).pack(side='left')
-        tk.Button(buttons, text='Uložit', command=save).pack(side='right', padx=(6, 0))
-        tk.Button(buttons, text='Storno', command=dlg.destroy).pack(side='right')
+        tk.Button(buttons, text=self.t('robo.restore_defaults'), command=restore_defaults).pack(side='left')
+        tk.Button(buttons, text=self.t('common.save'), command=save).pack(side='right', padx=(6, 0))
+        tk.Button(buttons, text=self.t('common.cancel'), command=dlg.destroy).pack(side='right')
         dlg.bind('<Escape>', lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
 
@@ -2175,23 +2176,23 @@ class PlayoffApp:
     def open_robo_import_preview(self):
         if not self.pre_round_enabled:
             messagebox.showwarning(
-                'Import online z ROBO',
-                'Pro import z ROBO nejprve zapněte Nastavení → Používat předkolo.',
+                self.t('robo.import_title'),
+                self.t('robo.pre_round_required'),
             )
             return
         if self.view_mode != 'playoff':
-            messagebox.showwarning('Import online z ROBO', 'Přepněte program do režimu PLAYOFF.')
+            messagebox.showwarning(self.t('robo.import_title'), self.t('robo.playoff_mode_required'))
             return
         try:
             payload = download_robo_import(self.robo_import_endpoint, self.robo_import_api_key)
             plan = robo_import_plan(payload, self.robo_import_rules)
         except ValueError as error:
-            messagebox.showerror('Import online z ROBO', str(error))
+            messagebox.showerror(self.t('robo.import_title'), str(error))
             return
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Náhled importu z ROBO')
+        dlg.title(self.t('robo.preview_title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.geometry('720x610')
@@ -2203,7 +2204,7 @@ class PlayoffApp:
         ).pack(anchor='w', padx=14, pady=(14, 4))
         tk.Label(
             dlg,
-            text='Po potvrzení se přepíší všechna pole předkola a osmifinále; osm navázaných polí osmifinále zůstane prázdných.',
+            text=self.t('robo.preview_description'),
             wraplength=680, justify='left',
         ).pack(anchor='w', padx=14, pady=(0, 8))
         tables = tk.Frame(dlg)
@@ -2229,15 +2230,15 @@ class PlayoffApp:
             try:
                 self.apply_robo_import_plan(plan)
             except ValueError as error:
-                messagebox.showerror('Import online z ROBO', str(error), parent=dlg)
+                messagebox.showerror(self.t('robo.import_title'), str(error), parent=dlg)
                 return
             dlg.destroy()
-            messagebox.showinfo('Import online z ROBO', 'Předkolo a osmifinále byly vyplněny.')
+            messagebox.showinfo(self.t('robo.import_title'), self.t('robo.imported'))
 
         buttons = tk.Frame(dlg)
         buttons.pack(fill='x', padx=14, pady=14)
-        tk.Button(buttons, text='Zavřít', command=dlg.destroy).pack(side='right')
-        tk.Button(buttons, text='Potvrdit a vyplnit pavouka', command=confirm, state='disabled' if structure_error else 'normal').pack(side='right', padx=(0, 6))
+        tk.Button(buttons, text=self.t('common.close'), command=dlg.destroy).pack(side='right')
+        tk.Button(buttons, text=self.t('robo.confirm_and_fill'), command=confirm, state='disabled' if structure_error else 'normal').pack(side='right', padx=(0, 6))
         dlg.bind('<Escape>', lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
 
@@ -2258,18 +2259,18 @@ class PlayoffApp:
 
     def promote_pre_round(self, match_index, side):
         if not self.bracket or match_index not in self.robo_import_links:
-            messagebox.showwarning('Předkolo', 'Tento zápas předkola nemá nastavený cíl v osmifinále.')
+            messagebox.showwarning(self.t('robo.pre_round_title'), self.t('robo.no_target'))
             return
         match = self.bracket.pre_rounds[0][match_index]
         winner = match.a.text.strip() if side == 'a' else match.b.text.strip()
         if not winner:
-            messagebox.showwarning('Předkolo', 'Pole je prázdné — nejdřív vyplňte tým.')
+            messagebox.showwarning(self.t('robo.pre_round_title'), self.t('bracket.empty_slot_warning'))
             return
         target_info = self.robo_import_links[match_index]
         target_match = self.bracket.rounds[0][target_info['match']]
         target = target_match.a if target_info['side'] == 'a' else target_match.b
         if target.text and target.text != winner:
-            if not messagebox.askyesno('Přepsat?', 'V cílovém poli osmifinále už je jiný tým. Přepsat?'):
+            if not messagebox.askyesno(self.t('bracket.overwrite_title'), self.t('robo.overwrite_target')):
                 return
         target.text = winner
         self.play_sound("click")
@@ -2279,11 +2280,11 @@ class PlayoffApp:
         """Check in a worker so a slow network never blocks the competition UI."""
         if getattr(self, "update_check_in_progress", False):
             if manual:
-                self.status_var.set("Kontrola aktualizace už probíhá.")
+                self.status_var.set(self.t('update.already_checking'))
             return
         self.update_check_in_progress = True
         if manual:
-            self.status_var.set("Kontroluji aktualizaci…")
+            self.status_var.set(self.t('update.checking'))
 
         def worker():
             try:
@@ -2298,7 +2299,7 @@ class PlayoffApp:
                 if error is not None:
                     self._log(f"UPDATE CHECK ERROR: {error}")
                     if manual:
-                        messagebox.showwarning("Aktualizace programu", "Nepodařilo se stáhnout data z Internetu.")
+                        messagebox.showwarning(self.t('update.title'), self.t('update.download_failed'))
                     return
                 self.handle_update_info(result, manual=manual)
 
@@ -2329,17 +2330,17 @@ class PlayoffApp:
 
                 try:
                     if not os.path.isfile(updater):
-                        raise FileNotFoundError(f"Soubor nebyl nalezen: {updater}")
+                        raise FileNotFoundError(self.t('update.updater_missing', path=updater))
                     updater_command = build_updater_command(updater, exe_path, info)
                     subprocess.Popen(updater_command, close_fds=True)
                 except Exception as e:
-                    messagebox.showerror("Updater chyba", f"Nelze spustit updater.exe:\n{e}")
+                    messagebox.showerror(self.t('update.updater_error_title'), self.t('update.updater_error_message', error=e))
                     return
 
                 self.root.destroy()
                 sys.exit(0)
         elif manual:
-            messagebox.showinfo("Aktualizace", "Máte nejnovější verzi :-)")
+            messagebox.showinfo(self.t('update.title'), self.t('update.current'))
         else:
             self._log("UPDATE CHECK: aplikace je aktuální.")
 
@@ -2347,7 +2348,7 @@ class PlayoffApp:
         """Show the release notes before the user starts the installer download."""
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Aktualizace programu")
+        dlg.title(self.t('update.title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.resizable(False, False)
@@ -2356,11 +2357,11 @@ class PlayoffApp:
         body.pack(fill="both", expand=True)
         tk.Label(
             body,
-            text=f"Dostupná je verze {latest} (nyní používáte {APP_current}).",
+            text=self.t('update.available', latest=latest, current=APP_current),
             font=("Arial", 11, "bold"),
             anchor="w",
         ).pack(fill="x", pady=(0, 8))
-        tk.Label(body, text="Co se změnilo:", anchor="w").pack(fill="x")
+        tk.Label(body, text=self.t('update.whats_new'), anchor="w").pack(fill="x")
         notes_box = tk.Text(body, width=64, height=7, wrap="word", padx=7, pady=6)
         notes_box.insert("1.0", notes)
         notes_box.config(state="disabled")
@@ -2374,8 +2375,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(body)
         buttons.pack(fill="x")
-        tk.Button(buttons, text="Později", width=12, command=dlg.destroy).pack(side="right")
-        tk.Button(buttons, text="Aktualizovat", width=12, command=choose_update).pack(side="right", padx=(0, 8))
+        tk.Button(buttons, text=self.t('update.later'), width=12, command=dlg.destroy).pack(side="right")
+        tk.Button(buttons, text=self.t('update.install'), width=12, command=choose_update).pack(side="right", padx=(0, 8))
         dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
         dlg.wait_window()
         return result["update"]
@@ -2388,11 +2389,11 @@ class PlayoffApp:
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Změnit nadpis předkola")
+        dlg.title(self.t('bracket.edit_pre_round_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Nadpis:").pack(padx=10, pady=(10,4))
+        tk.Label(dlg, text=self.t('bracket.title_label')).pack(padx=10, pady=(10,4))
         ent = tk.Entry(dlg, width=40)
         ent.insert(0, current)
         ent.pack(padx=10, pady=6)
@@ -2407,7 +2408,7 @@ class PlayoffApp:
             dlg.destroy()
             self.redraw()
 
-        tk.Button(dlg, text="OK", command=on_ok).pack(pady=10)
+        tk.Button(dlg, text=self.t('common.ok'), command=on_ok).pack(pady=10)
         dlg.bind("<Return>", lambda e: on_ok())
         dlg.bind("<Escape>", lambda e: dlg.destroy())
 
@@ -2422,11 +2423,11 @@ class PlayoffApp:
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Zadej tým (Předkolo)")
+        dlg.title(self.t('bracket.enter_pre_round_team_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Zadej číslo nebo název týmu:").pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('bracket.enter_team_label')).pack(padx=10, pady=(10, 4))
         ent = tk.Entry(dlg, width=40)
         ent.pack(padx=10, pady=6)
         ent.insert(0, slot.text)
@@ -2437,7 +2438,7 @@ class PlayoffApp:
             dlg.destroy()
             self.redraw()
 
-        tk.Button(dlg, text="OK", command=on_ok).pack(pady=10)
+        tk.Button(dlg, text=self.t('common.ok'), command=on_ok).pack(pady=10)
         dlg.bind("<Return>", lambda e: on_ok())
         dlg.bind("<Escape>", lambda e: dlg.destroy())
 
@@ -2446,11 +2447,11 @@ class PlayoffApp:
     def ask_team_count(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Zadat počet týmů")
+        dlg.title(self.t('bracket.team_count_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Počet týmů:").pack(padx=10, pady=6)
+        tk.Label(dlg, text=self.t('bracket.team_count_label')).pack(padx=10, pady=6)
         ent = tk.Entry(dlg, width=10)
         ent.insert(0, self.team_var.get())
         ent.pack(padx=10, pady=4)
@@ -2459,11 +2460,11 @@ class PlayoffApp:
         def on_ok():
             val = ent.get()
             if not val.isdigit() or int(val) < 1:
-                messagebox.showerror("Chyba", "Počet týmů musí být kladné číslo.")
+                messagebox.showerror(self.t('common.error'), self.t('bracket.team_count_positive'))
                 return
 
             if not val.isdigit() or int(val) > 24:
-                messagebox.showerror("Chyba", "Počet týmů musí být <= 24.")
+                messagebox.showerror(self.t('common.error'), self.t('bracket.team_count_maximum'))
                 return                
 
             self.team_var.set(val)
@@ -2471,7 +2472,7 @@ class PlayoffApp:
 
             self.generate_bracket_with_empty(int(val))
 
-        tk.Button(dlg, text="OK", command=on_ok).pack(pady=8)
+        tk.Button(dlg, text=self.t('common.ok'), command=on_ok).pack(pady=8)
         dlg.bind("<Return>", lambda e: on_ok())
         dlg.bind("<Escape>", lambda e: dlg.destroy())
     
@@ -3162,7 +3163,7 @@ class PlayoffApp:
 
         def gui():
             if line == "ok":
-                self.status_var.set("Přijato OK")
+                self.status_var.set(self.t('status.received_ok'))
                 self.status_label.config(fg="green")   
                 if self.enable_timer and self.timer_start_mode == "ok":
                     self.reset_led_times(1, 2)
@@ -3184,7 +3185,7 @@ class PlayoffApp:
 
             elif line == "race_finished":
                 if self.view_mode == "playoff":
-                    self.status_var.set("Závod dokončen")
+                    self.status_var.set(self.t('status.race_finished'))
                     self.status_label.config(fg="blue")
                 else:
                     self.status_var.set("")
@@ -3265,7 +3266,7 @@ class PlayoffApp:
     def on_start(self):
         if not self.gate_ready_for_start():
             self.play_sound("start_error")
-            self.status_var.set("Brána se synchronizuje, vyčkejte na zelený GATE")
+            self.status_var.set(self.t('status.gate_syncing'))
             self.status_label.config(fg="#f57c00")
             return
 
@@ -3298,7 +3299,7 @@ class PlayoffApp:
 
         self.start_btn.config(state='disabled')
 
-        self.status_var.set('Odesílám...')
+        self.status_var.set(self.t('status.sending'))
         self.status_label.config(fg='black')
 
         # ---------------------------------------------------------
@@ -3310,19 +3311,19 @@ class PlayoffApp:
                     # START packet was successfully sent
                     # WAITING FOR "ok" FROM ARDUINO
                     self.play_sound("start")
-                    self.status_var.set('START odeslán')
+                    self.status_var.set(self.t('status.start_sent'))
                     self.status_label.config(fg='orange')
 
                 else:
                     self.play_sound("start_error")
                     if reason == 'timeout':
-                        self.status_var.set('Chyba spojení (timeout)')
+                        self.status_var.set(self.t('status.connection_timeout'))
                     elif isinstance(reason, str) and reason.startswith('open_error'):
-                        self.status_var.set('Chyba spojení (otevření portu)')
+                        self.status_var.set(self.t('status.connection_open'))
                     elif reason == 'pyserial_missing':
-                        self.status_var.set('pyserial není nainstalován')
+                        self.status_var.set(self.t('status.pyserial_missing'))
                     else:
-                        self.status_var.set('Chyba spojení (neznámá chyba)')
+                        self.status_var.set(self.t('status.connection_unknown'))
                     self.status_label.config(fg='red')
                     self.timer_running = False
                     self.race_active = False
@@ -3397,7 +3398,7 @@ class PlayoffApp:
             else:
 
                 self.play_sound("start_error")
-                self.status_var.set('Chyba spojení')
+                self.status_var.set(self.t('status.connection_error'))
                 self.status_label.config(fg='red')
 
                 self.timer_running = False
@@ -3501,7 +3502,7 @@ class PlayoffApp:
                 def make_delete(idx):
                     return lambda: delete_row(idx)
 
-                btn_del = tk.Button(scroll_frame, text="Smazat", command=make_delete(i))
+                btn_del = tk.Button(scroll_frame, text=self.t('common.delete'), command=make_delete(i))
 
                 btn_del.grid(row=i+1, column=4, padx=5)
 
@@ -3537,12 +3538,12 @@ class PlayoffApp:
 
         def export_to_excel():
             if not self.team_names:
-                messagebox.showinfo("Info", "Nejsou žádná data k exportu.")
+                messagebox.showinfo(self.t('common.info'), self.t('teams.no_data_export'))
                 return
 
             path = filedialog.asksaveasfilename(
                 defaultextension=".xlsx",
-                filetypes=[("Excel", "*.xlsx")]
+                filetypes=[(self.t('teams.excel_file_type'), "*.xlsx")]
             )
             if not path:
                 return
@@ -3557,11 +3558,11 @@ class PlayoffApp:
                 ws.append(self.team_export_row(item))
 
             wb.save(path)
-            messagebox.showinfo("Hotovo", f"Export dokončen:\n{path}")
+            messagebox.showinfo(self.t('common.done'), self.t('teams.export_done', path=path))
 
         def import_from_excel():
             path = filedialog.askopenfilename(
-                filetypes=[("Excel", "*.xlsx")]
+                filetypes=[(self.t('teams.excel_file_type'), "*.xlsx")]
             )
             if not path:
                 return
@@ -3627,13 +3628,12 @@ class PlayoffApp:
         self.redraw()
         if self.lock_edit:
             messagebox.showinfo(
-                'Editace uzamčena',
-                'Uzamčeny jsou přímé úpravy pavouka: týmy, postupy, vítěz, názvy kol a záhlaví tabulek.\n\n'
-                'Měření LAPS, USB nastavení, ukládání a export zůstávají dostupné.',
+                self.t('edit.locked_title'),
+                self.t('edit.locked_message'),
                 parent=self.root,
             )
         else:
-            messagebox.showinfo('Editace odemčena', 'Úpravy pavouka a výsledků jsou opět dostupné.', parent=self.root)
+            messagebox.showinfo(self.t('edit.unlocked_title'), self.t('edit.unlocked_message'), parent=self.root)
 
     def _create_header_info(self, toolbar, version_text):
         """Create the compact, three-line information block next to settings."""
@@ -4280,7 +4280,7 @@ class PlayoffApp:
             conflict = find_usb_port_conflict(*assigned)
             if conflict:
                 port, first, second = conflict
-                messagebox.showerror("Port je již použitý", f"Port {port} je zvolený pro zařízení „{first}“ i „{second}“.", parent=dlg)
+                messagebox.showerror(self.t('usb.port_conflict_title'), self.t('usb.port_conflict_message', port=port, first=first, second=second), parent=dlg)
                 return None
             return assigned
 
@@ -4294,10 +4294,10 @@ class PlayoffApp:
             if assigned is None:
                 return
             if not assigned[0]:
-                messagebox.showwarning("Brána není používána", "Pro měřicí bránu není zvolený COM port.", parent=dlg)
+                messagebox.showwarning(self.t('usb.gate_not_used_title'), self.t('usb.gate_not_used_message'), parent=dlg)
                 return
             if not self.usb:
-                messagebox.showerror("USB", "USB modul není dostupný.", parent=dlg)
+                messagebox.showerror('USB', self.t('status.usb_missing'), parent=dlg)
                 return
             self.usb.reset_gate()
             self.gate_sync_state = "disconnected"
@@ -4312,18 +4312,18 @@ class PlayoffApp:
                 return
             port = assigned[display_id]
             if not port:
-                messagebox.showwarning("Panel není používán", f"Pro panel ID-{display_id} není zvolený COM port.", parent=dlg)
+                messagebox.showwarning(self.t('usb.panel_not_used_title'), self.t('usb.panel_not_used_message', display_id=display_id), parent=dlg)
                 return
             try:
                 baud = int(baud_vars[display_id].get())
             except ValueError:
-                messagebox.showerror("Neplatná rychlost", f"Rychlost panelu ID-{display_id} musí být celé číslo.", parent=dlg)
+                messagebox.showerror(self.t('usb.invalid_speed_title'), self.t('usb.invalid_speed_message', display_id=display_id), parent=dlg)
                 return
             timeout = normalize_panel_timeout(panel_timeout_vars[display_id].get())
             button = test_buttons.get(display_id)
             if button is not None:
-                button.config(state="disabled", text=f"TEST ID-{display_id}…")
-            self.status_var.set(f"Ověřuji panel ID-{display_id}…")
+                button.config(state="disabled", text=self.t('usb.test_panel', display_id=display_id, ellipsis='…'))
+            self.status_var.set(self.t('usb.testing_panel', display_id=display_id))
             self.status_label.config(fg="#f57c00")
 
             def worker():
@@ -4341,18 +4341,18 @@ class PlayoffApp:
                     if not dlg.winfo_exists():
                         return
                     if button is not None:
-                        button.config(state="normal", text=f"TEST ID-{display_id}")
+                        button.config(state="normal", text=self.t('usb.test_panel', display_id=display_id, ellipsis=''))
                     if success:
-                        self.status_var.set(f"Panel ID-{display_id} odpověděl na test.")
+                        self.status_var.set(self.t('usb.panel_test_ok', display_id=display_id))
                         self.status_label.config(fg="#2e7d32")
                         self.record_debug_event(f"ID-{display_id}: TEST úspěšný.")
                     else:
                         messagebox.showerror(
-                            "Panel se nepodařilo připojit",
-                            detail or f"Panel ID-{display_id} se nepodařilo otevřít.",
+                            self.t('usb.panel_connect_failed_title'),
+                            detail or self.t('usb.panel_connect_failed_message', display_id=display_id),
                             parent=dlg,
                         )
-                        self.status_var.set(f"Test panelu ID-{display_id} selhal.")
+                        self.status_var.set(self.t('usb.panel_test_failed', display_id=display_id))
                         self.status_label.config(fg="#c62828")
                         self.record_debug_event(f"ID-{display_id}: TEST selhal: {detail or 'bez podrobností'}")
 
@@ -4369,13 +4369,13 @@ class PlayoffApp:
 
         def reset_panel(display_id):
             if not self.usb:
-                messagebox.showerror("USB", "USB modul není dostupný.", parent=dlg)
+                messagebox.showerror(self.t('common.error'), self.t('status.usb_missing'), parent=dlg)
                 return
             assigned = validate_ports()
             if assigned is None:
                 return
             if not assigned[display_id]:
-                messagebox.showwarning("Panel není používán", f"Pro panel ID-{display_id} není zvolený COM port.", parent=dlg)
+                messagebox.showwarning(self.t('usb.panel_not_used_title'), self.t('usb.panel_not_used_message', display_id=display_id), parent=dlg)
                 return
             self.usb.reset_display(display_id)
             self.panel_sync_state[display_id] = "disconnected"
@@ -4385,18 +4385,18 @@ class PlayoffApp:
 
         test_box = tk.Frame(outer)
         test_box.pack(fill="x", pady=8)
-        tk.Button(gate_box, text="RESET BRÁNY", command=reset_gate).grid(row=1, column=0, columnspan=2, padx=4, pady=(6, 0), sticky="w")
+        tk.Button(gate_box, text=self.t('usb.reset_gate'), command=reset_gate).grid(row=1, column=0, columnspan=2, padx=4, pady=(6, 0), sticky="w")
         for display_id in range(1, 5):
             panel_buttons = tk.Frame(test_box)
             panel_buttons.pack(side="left", padx=3)
             test_buttons[display_id] = tk.Button(
                 panel_buttons,
-                text=f"TEST ID-{display_id}",
+                text=self.t('usb.test_panel', display_id=display_id, ellipsis=''),
                 command=lambda current=display_id: test_panel(current),
             )
             test_buttons[display_id].pack()
-            tk.Button(panel_buttons, text=f"RESET ID-{display_id}", command=lambda current=display_id: reset_panel(current)).pack(pady=(3, 0))
-        tk.Button(test_box, text="Obnovit porty", command=refresh_ports).pack(side="right", padx=3)
+            tk.Button(panel_buttons, text=self.t('usb.reset_panel', display_id=display_id), command=lambda current=display_id: reset_panel(current)).pack(pady=(3, 0))
+        tk.Button(test_box, text=self.t('usb.refresh_ports'), command=refresh_ports).pack(side="right", padx=3)
 
         def save_settings():
             assigned = validate_ports()
@@ -4409,7 +4409,7 @@ class PlayoffApp:
                 panel_speeds = {display_id: int(scroll_speed_vars[display_id].get()) for display_id in range(1, 5)}
                 timeout = float(timeout_var.get())
             except ValueError:
-                messagebox.showerror("Neplatné nastavení", "Rychlost musí být celé číslo a timeout číslo.", parent=dlg)
+                messagebox.showerror(self.t('usb.invalid_settings_title'), self.t('usb.invalid_settings_message'), parent=dlg)
                 return
             self.usb_port = assigned[0]
             self.usb_baud = gate_baud
@@ -4449,7 +4449,7 @@ class PlayoffApp:
                 self.gate_sync_state = "disconnected"
                 self.schedule_gate_resync()
                 self.initialize_configured_panels_async()
-                self.status_var.set("USB nastavení uloženo; panely se obnovují na pozadí.")
+                self.status_var.set(self.t('usb.settings_saved'))
                 self.status_label.config(fg="#f57c00")
             dlg.destroy()
 
@@ -4482,7 +4482,7 @@ class PlayoffApp:
                 raise ValueError('Musí být alespoň 1 tým')
             self.generate_bracket_with_empty(n)
         except Exception:
-            messagebox.showerror("Chyba", "Počet týmů není platné číslo.")
+            messagebox.showerror(self.t('common.error'), self.t('setup.invalid_team_count'))
 
     # --- save / load setup ---
     def load_sound_settings(self, data):
@@ -4526,11 +4526,11 @@ class PlayoffApp:
         except Exception as error:
             self._log(f"Zvuk ({event}): {error}")
             if dialog is not None:
-                messagebox.showerror("Test zvuku", str(error), parent=dialog)
+                messagebox.showerror(self.t('sounds.test_title'), str(error), parent=dialog)
 
     def run_media_job(self, operation, on_success, title="Chyba", dialog=None):
         if self.media_job is not None:
-            messagebox.showinfo("Playoff", "Probíhá zpracování souboru. Zkuste to za chvíli.", parent=dialog)
+            messagebox.showinfo(self.t('app.title'), self.t('common.processing'), parent=dialog)
             return
         job = self.media_job = self.media_executor.submit(operation)
 
@@ -4551,7 +4551,7 @@ class PlayoffApp:
     def open_sounds_dialog(self):
         dialog = tk.Toplevel(self.root)
         self.set_playoff_icon(dialog)
-        dialog.title("Zvuky")
+        dialog.title(self.t('sounds.title'))
         dialog.transient(self.root)
         dialog.grab_set()
 
@@ -4560,9 +4560,9 @@ class PlayoffApp:
         general = ttk.Frame(tabs, padding=8)
         usb = ttk.Frame(tabs, padding=8)
         library = ttk.Frame(tabs, padding=8)
-        tabs.add(general, text="Události")
+        tabs.add(general, text=self.t('sounds.events'))
         tabs.add(usb, text="USB")
-        tabs.add(library, text="Knihovna zvuků")
+        tabs.add(library, text=self.t('sounds.library'))
         selections = {}
         labels = {}
         warning = tk.StringVar(dialog, value=str(self.laps_sound_warning_seconds))
@@ -4573,13 +4573,13 @@ class PlayoffApp:
                 if not 0 <= volume <= 100:
                     raise ValueError
             except ValueError:
-                messagebox.showerror("Hlasitost", "Zadejte hodnotu 0 až 100 %.", parent=dialog)
+                messagebox.showerror(self.t('sounds.volume_title'), self.t('sounds.volume_message'), parent=dialog)
                 return
             self.report_sound_result(self.sound_player.play(sound, volume), sound, dialog)
 
         for frame in (general, usb):
             frame.columnconfigure(1, weight=1)
-            for column, title in enumerate(("Událost", "Zvuk", "Zapnuto", "Hlasitost (%)")):
+            for column, title in enumerate((self.t('sounds.event'), self.t('sounds.sound'), self.t('sounds.enabled'), self.t('sounds.volume'))):
                 ttk.Label(frame, text=title).grid(row=0, column=column, padx=4, sticky="w")
             events = [event for event in sounds.EVENTS if
                       (event.endswith(("_lost", "_restored"))) == (frame is usb)]
@@ -4592,15 +4592,15 @@ class PlayoffApp:
                 choice.grid(row=row, column=1, padx=4, sticky="ew")
                 ttk.Checkbutton(frame, variable=enabled).grid(row=row, column=2)
                 ttk.Spinbox(frame, from_=0, to=100, textvariable=volume, width=5).grid(row=row, column=3)
-                ttk.Button(frame, text="Test", command=lambda c=choice, v=volume:
+                ttk.Button(frame, text=self.t('common.test'), command=lambda c=choice, v=volume:
                            test_sound(labels[c.get()], v.get())).grid(row=row, column=4, padx=4)
                 selections[event] = (choice, enabled, volume)
 
-        ttk.Label(general, text="Předstih upozornění LAPS (s)").grid(row=9, column=0, padx=4, pady=8, sticky="w")
+        ttk.Label(general, text=self.t('sounds.laps_warning')).grid(row=9, column=0, padx=4, pady=8, sticky="w")
         ttk.Spinbox(general, from_=1, to=3599, textvariable=warning, width=7).grid(row=9, column=1, sticky="w", padx=4)
         library.columnconfigure(0, weight=1)
         library.rowconfigure(1, weight=1)
-        ttk.Label(library, text="Vestavěné zvuky a vlastní soubory WAV nebo MP3").grid(row=0, column=0, sticky="w")
+        ttk.Label(library, text=self.t('sounds.library_description')).grid(row=0, column=0, sticky="w")
         listing = tk.Listbox(library, height=9, exportselection=False)
         listing.grid(row=1, column=0, columnspan=2, pady=6, sticky="nsew")
         scrollbar = ttk.Scrollbar(library, orient="vertical", command=listing.yview)
@@ -4618,26 +4618,26 @@ class PlayoffApp:
                     listing.selection_set(index)
                     listing.see(index)
             for sound in assigned.values():
-                available.setdefault(sound, f"Chybí: {sound[66:]}")
+                available.setdefault(sound, self.t('sounds.missing_prefix', name=sound[66:]))
             labels.clear()
             labels.update({name: sound for sound, name in available.items()})
             for event, (choice, _, _) in selections.items():
                 choice.configure(values=[name for sound, name in available.items()
-                                         if not name.startswith("Chybí:") or sound == assigned[event]])
+                                         if not name.startswith(self.t('sounds.missing_prefix', name="").rstrip()) or sound == assigned[event]])
                 choice.set(available[assigned[event]])
 
         def import_sound():
             filenames = filedialog.askopenfilenames(parent=dialog,
-                filetypes=[("Zvuky WAV a MP3", "*.wav *.mp3")])
+                filetypes=[(self.t('sounds.file_type'), "*.wav *.mp3")])
             if filenames:
                 def import_finished(result):
                     added, errors = result
                     refresh_library(added[-1] if added else None)
                     if errors:
-                        messagebox.showwarning("Import zvuků", "Nepodařilo se přidat:\n" + "\n".join(errors), parent=dialog)
+                        messagebox.showwarning(self.t('sounds.import_title'), self.t('sounds.import_failed') + "\n" + "\n".join(errors), parent=dialog)
 
                 self.run_media_job(lambda: sounds.add_sounds(filenames), import_finished,
-                                   title="Přidat zvuk", dialog=dialog)
+                                    title=self.t('sounds.add'), dialog=dialog)
 
         def test_library_sound():
             selection = listing.curselection()
@@ -4651,22 +4651,22 @@ class PlayoffApp:
                                     "volume": int(volume.get())}
                             for event, (choice, enabled, volume) in selections.items()}
                 if not 1 <= seconds <= 3599 or any(not 0 <= item["volume"] <= 100 for item in settings.values()):
-                    raise ValueError("Hlasitost může být 0 až 100 % a předstih 1 až 3599 sekund.")
+                    raise ValueError(self.t('sounds.validation_message'))
                 self.persist_user_settings(raise_errors=True, sounds=settings, laps_sound_warning_seconds=seconds)
             except (OSError, ValueError) as error:
-                messagebox.showerror("Uložit zvuky", str(error), parent=dialog)
+                messagebox.showerror(self.t('sounds.save_title'), str(error), parent=dialog)
                 return
             self.sound_settings = settings
             self.laps_sound_warning_seconds = seconds
             dialog.destroy()
 
-        ttk.Button(library, text="Přidat zvuk…", command=import_sound).grid(row=2, column=0, sticky="w")
-        ttk.Button(library, text="Test", command=test_library_sound).grid(row=2, column=1, sticky="e")
+        ttk.Button(library, text=self.t('sounds.add'), command=import_sound).grid(row=2, column=0, sticky="w")
+        ttk.Button(library, text=self.t('common.test'), command=test_library_sound).grid(row=2, column=1, sticky="e")
         buttons = ttk.Frame(dialog, padding=(10, 0, 10, 10))
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Stop zvuku", command=self.sound_player.stop).pack(side="left")
-        ttk.Button(buttons, text="Uložit", command=save).pack(side="right")
-        ttk.Button(buttons, text="Zavřít", command=dialog.destroy).pack(side="right", padx=6)
+        ttk.Button(buttons, text=self.t('common.stop_sound'), command=self.sound_player.stop).pack(side="left")
+        ttk.Button(buttons, text=self.t('common.save'), command=save).pack(side="right")
+        ttk.Button(buttons, text=self.t('common.close'), command=dialog.destroy).pack(side="right", padx=6)
         refresh_library()
 
     def save_setup(self):
@@ -4677,8 +4677,8 @@ class PlayoffApp:
 
     def export_setup(self, portable):
         self._log("SAVE_SETUP CALLED")
-        types = [('Přenosné nastavení Playoff', '*.zip')] if portable else [
-            ('Playoff setup', '*.setup'), ('JSON', '*.json')]
+        types = [(self.t('setup.portable_file_type'), '*.zip')] if portable else [
+            (self.t('setup.file_type'), '*.setup'), (self.t('setup.json_file_type'), '*.json')]
         fname = filedialog.asksaveasfilename(
             defaultextension='.zip' if portable else '.setup', filetypes=types)
 
@@ -4795,19 +4795,22 @@ class PlayoffApp:
                 snapshot = deepcopy(data)
                 background = self.bg_image
                 self.run_media_job(lambda: sounds.save_portable_setup(fname, snapshot, background),
-                                   lambda _: messagebox.showinfo('Hotovo', f'Soubor byl uložen: {fname}'))
+                                   lambda _: messagebox.showinfo(
+                                       self.t('setup.saved_title'),
+                                       self.t('setup.saved_message', path=fname)))
                 return
             else:
                 with open(fname, 'w', encoding='utf-8') as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
-            messagebox.showinfo('Hotovo', f'Soubor byl uložen: {fname}')
+            messagebox.showinfo(self.t('setup.saved_title'), self.t('setup.saved_message', path=fname))
         except Exception as e:
-            messagebox.showerror('Chyba', str(e))
+            messagebox.showerror(self.t('common.error'), str(e))
 
     def load_setup(self):
         self._log("LOAD setup.json")
         fname = filedialog.askopenfilename(filetypes=[
-            ('Nastavení Playoff', '*.setup *.json *.zip'), ('Všechny soubory', '*')])
+            (self.t('setup.open_file_type'), '*.setup *.json *.zip'),
+            (self.t('setup.all_files'), '*')])
         if not fname:
             return
         if os.path.splitext(fname)[1].lower() == '.zip':
@@ -4816,13 +4819,13 @@ class PlayoffApp:
                 return data, self.read_background(data.get('bg_path'))
 
             self.run_media_job(read_zip, lambda result: self.apply_setup(*result, portable=True),
-                               title='Nepodařilo se načíst ZIP')
+                               title=self.t('setup.zip_load_failed_title'))
             return
         try:
             data = sounds.load_setup_file(fname)
         except Exception as e:
-            messagebox.showerror('Chyba', f'Nepodařilo se načíst soubor: {e}')
-            self._log('Chyba', f'Nepodařilo se načíst soubor: {e}')
+            messagebox.showerror(self.t('common.error'), self.t('setup.load_failed_message', error=e))
+            self._log(self.t('common.error'), self.t('setup.load_failed_message', error=e))
             return
         self.apply_setup(data)
 
@@ -4830,6 +4833,7 @@ class PlayoffApp:
         self.stop_countdowns_for_mode_change()
         self.load_sound_settings(data)
         self.language = i18n.normalize_language(data.get('language', self.language))
+        sounds.set_language(self.language)
         self.root.title(self.t('app.title'))
         # rebuild bracket with exact count
         n = data.get('team_count', 0)
@@ -5018,8 +5022,8 @@ class PlayoffApp:
             sounds=self.sound_settings, laps_sound_warning_seconds=self.laps_sound_warning_seconds,
             bg_path=self.bg_path, laps_headers=self.laps_headers,
         )
-        messagebox.showinfo('Hotovo', 'Soubor byl načten')
-        self._log('Hotovo', 'Soubor byl načten')
+        messagebox.showinfo(self.t('common.done'), self.t('common.loaded'))
+        self._log(self.t('common.done'), self.t('common.loaded'))
 
     # --- Timer methods (MM:SS input, countdown, blinking) ---
     def stop_countdowns_for_mode_change(self):
@@ -5103,7 +5107,7 @@ class PlayoffApp:
     def open_promo_text_dialog(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Propagační text")
+        dlg.title(self.t('promo.dialog_title'))
         dlg.transient(self.root)
         dlg.grab_set()
         w, h = 620, 360
@@ -5113,7 +5117,7 @@ class PlayoffApp:
 
         tk.Label(
             dlg,
-            text="Vložte text pro propagaci:",
+            text=self.t('promo.text_label'),
             font=("Arial", 11, "bold"),
         ).pack(anchor="w", padx=18, pady=(18, 5))
         text_var = tk.StringVar(value=self.promo_text)
@@ -5131,7 +5135,7 @@ class PlayoffApp:
 
         tk.Label(
             dlg,
-            text="Způsob zobrazení:",
+            text=self.t('promo.display_mode_label'),
             font=("Arial", 10, "bold"),
         ).pack(anchor="w", padx=18, pady=(2, 4))
         mode_by_label = {label: mode for mode, label in PROMO_MODE_LABELS.items()}
@@ -5174,11 +5178,11 @@ class PlayoffApp:
         speed_scale.pack(fill="x", padx=18)
         speed_ends = tk.Frame(dlg)
         speed_ends.pack(fill="x", padx=22)
-        tk.Label(speed_ends, text="Pomaleji", fg="#555555").pack(side="left")
-        tk.Label(speed_ends, text="Rychleji", fg="#555555").pack(side="right")
+        tk.Label(speed_ends, text=self.t('promo.slower'), fg="#555555").pack(side="left")
+        tk.Label(speed_ends, text=self.t('promo.faster'), fg="#555555").pack(side="right")
         tk.Label(
             dlg,
-            text="Rychlost platí pro plynulou rotaci i rolování řízené panelem.",
+            text=self.t('promo.speed_hint'),
             fg="#555555",
         ).pack(anchor="w", padx=18, pady=(2, 4))
         update_speed_label()
@@ -5186,7 +5190,7 @@ class PlayoffApp:
         def save_text():
             valid, promo_text, error = validate_promo_text(text_var.get())
             if not valid:
-                messagebox.showerror("Neplatný propagační text", error, parent=dlg)
+                messagebox.showerror(self.t('promo.invalid_text_title'), error, parent=dlg)
                 return
             self.stop_promo()
             self.promo_text = promo_text
@@ -5205,8 +5209,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(pady=4)
-        tk.Button(buttons, text="Uložit", width=12, command=save_text).pack(side="left", padx=5)
-        tk.Button(buttons, text="Zrušit", width=12, command=dlg.destroy).pack(side="left", padx=5)
+        tk.Button(buttons, text=self.t('common.save'), width=12, command=save_text).pack(side="left", padx=5)
+        tk.Button(buttons, text=self.t('common.cancel'), width=12, command=dlg.destroy).pack(side="left", padx=5)
         dlg.bind("<Return>", lambda _event: save_text())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
@@ -5253,19 +5257,19 @@ class PlayoffApp:
     def start_promo(self):
         if self.is_timing_active():
             messagebox.showwarning(
-                "PROMO není dostupné",
-                "Propagační text nelze spustit, dokud běží odpočet nebo měření času.",
+                self.t('promo.unavailable_title'),
+                self.t('promo.unavailable_message'),
             )
             self.update_promo_button_state()
             return False
         if not self.promo_text:
             messagebox.showwarning(
-                "Chybí propagační text",
-                "Nejprve nastavte text v nabídce Nastavení → Nastavit propagační text.",
+                self.t('promo.text_missing_title'),
+                self.t('promo.text_missing_message'),
             )
             return False
         if not self.usb:
-            messagebox.showerror("PROMO chyba", "USB modul není dostupný.")
+            messagebox.showerror(self.t('promo.error_title'), self.t('promo.usb_missing'))
             return False
 
         self.promo_mode = normalize_promo_mode(self.promo_mode)
@@ -5289,8 +5293,8 @@ class PlayoffApp:
                 sent_to.append(display_id)
         if not sent_to:
             messagebox.showerror(
-                "PROMO chyba",
-                "Propagační text se nepodařilo odeslat na žádný LED displej.",
+                self.t('promo.error_title'),
+                self.t('promo.send_failed'),
             )
             self.promo_active = False
             self.update_promo_button_state()
@@ -5390,6 +5394,7 @@ class PlayoffApp:
         if language == self.language:
             return
         self.language = language
+        sounds.set_language(language)
         self.persist_user_settings(language=language)
         messagebox.showinfo(self.t('language.dialog.title'), self.t('language.restart_required'), parent=self.root)
         command = [sys.executable]
@@ -5432,11 +5437,11 @@ class PlayoffApp:
     def on_timer_right_click(self, event=None):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Nastavení odpočtu')
+        dlg.title(self.t('timer.settings_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text='Zadejte čas ve formátu MM:SS').pack(padx=14, pady=(14, 4))
+        tk.Label(dlg, text=self.t('timer.format_prompt')).pack(padx=14, pady=(14, 4))
         value_var = tk.StringVar(value=getattr(self, 'timer_value', '05:00'))
         entry = tk.Entry(dlg, textvariable=value_var, width=15)
         entry.pack(padx=14, pady=4)
@@ -5445,7 +5450,7 @@ class PlayoffApp:
         def on_ok():
             val = value_var.get().strip()
             if not self.validate_time_format(val):
-                messagebox.showerror('Chyba', 'Neplatný formát času. Použij MM:SS (např. 03:30).', parent=dlg)
+                messagebox.showerror(self.t('common.error'), self.t('timer.invalid_format'), parent=dlg)
                 return
             self.timer_value = val
             if self.view_mode == "laps":
@@ -5467,8 +5472,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(pady=(6, 14))
-        tk.Button(buttons, text='OK', width=10, command=on_ok).pack(side='left', padx=6)
-        tk.Button(buttons, text='Zrušit', width=10, command=dlg.destroy).pack(side='left', padx=6)
+        tk.Button(buttons, text=self.t('common.ok'), width=10, command=on_ok).pack(side='left', padx=6)
+        tk.Button(buttons, text=self.t('common.cancel'), width=10, command=dlg.destroy).pack(side='left', padx=6)
         dlg.bind('<Return>', lambda _event: on_ok())
         dlg.bind('<Escape>', lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
@@ -5767,7 +5772,7 @@ class PlayoffApp:
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Změnit nadpis')
+        dlg.title(self.t('bracket.change_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
@@ -5791,8 +5796,8 @@ class PlayoffApp:
 
         btns = tk.Frame(dlg)
         btns.pack(pady=10)
-        tk.Button(btns, text="OK", width=10, command=on_ok).pack(side="left", padx=6)
-        tk.Button(btns, text="Zrušit", width=10, command=on_cancel).pack(side="left", padx=6)
+        tk.Button(btns, text=self.t('common.ok'), width=10, command=on_ok).pack(side="left", padx=6)
+        tk.Button(btns, text=self.t('common.cancel'), width=10, command=on_cancel).pack(side="left", padx=6)
 
         dlg.bind("<Return>", lambda e: on_ok())
         dlg.bind("<Escape>", lambda e: on_cancel())
@@ -5805,11 +5810,11 @@ class PlayoffApp:
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Změnit nadpis tabulky účastníků")
+        dlg.title(self.t('bracket.edit_team_table_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Nadpis:").pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('bracket.title_label')).pack(padx=10, pady=(10, 4))
         ent = tk.Entry(dlg, width=40)
         ent.insert(0, getattr(self, "team_table_title", TEAM_TABLE_DEFAULT_TITLE))
         ent.pack(padx=10, pady=4)
@@ -5822,8 +5827,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(pady=10)
-        tk.Button(buttons, text="OK", width=10, command=on_ok).pack(side="left", padx=6)
-        tk.Button(buttons, text="Zrušit", width=10, command=dlg.destroy).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.ok'), width=10, command=on_ok).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.cancel'), width=10, command=dlg.destroy).pack(side="left", padx=6)
         dlg.bind("<Return>", lambda _event: on_ok())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
@@ -5841,11 +5846,11 @@ class PlayoffApp:
         headers = self.get_team_table_headers()
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Změnit záhlaví tabulky účastníků")
+        dlg.title(self.t('teams.edit_header_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Záhlaví:").pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('common.header')).pack(padx=10, pady=(10, 4))
         ent = tk.Entry(dlg, width=40)
         ent.insert(0, headers[index])
         ent.pack(padx=10, pady=4)
@@ -5859,8 +5864,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(pady=10)
-        tk.Button(buttons, text="OK", width=10, command=on_ok).pack(side="left", padx=6)
-        tk.Button(buttons, text="Zrušit", width=10, command=dlg.destroy).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.ok'), width=10, command=on_ok).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.cancel'), width=10, command=dlg.destroy).pack(side="left", padx=6)
         dlg.bind("<Return>", lambda _event: on_ok())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
@@ -5871,10 +5876,10 @@ class PlayoffApp:
         headers = normalize_laps_headers(getattr(self, "laps_headers", None))
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title(f"Změnit záhlaví LAPS – {lane.upper()}")
+        dlg.title(self.t('laps.edit_header_title', lane=lane.upper()))
         dlg.transient(self.root)
         dlg.grab_set()
-        tk.Label(dlg, text="Záhlaví:").pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('common.header')).pack(padx=10, pady=(10, 4))
         entry = tk.Entry(dlg, width=40)
         entry.insert(0, headers[lane][index])
         entry.pack(padx=10, pady=4)
@@ -5889,8 +5894,8 @@ class PlayoffApp:
 
         buttons = tk.Frame(dlg)
         buttons.pack(pady=10)
-        tk.Button(buttons, text="OK", width=10, command=on_ok).pack(side="left", padx=6)
-        tk.Button(buttons, text="Zrušit", width=10, command=dlg.destroy).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.ok'), width=10, command=on_ok).pack(side="left", padx=6)
+        tk.Button(buttons, text=self.t('common.cancel'), width=10, command=dlg.destroy).pack(side="left", padx=6)
         dlg.bind("<Return>", lambda _event: on_ok())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
         self.root.wait_window(dlg)
@@ -5905,7 +5910,7 @@ class PlayoffApp:
         # create custom dialog
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Zadej tým')
+        dlg.title(self.t('bracket.enter_team_title'))
         dlg.transient(self.root)
         dlg.grab_set()
         w = 480
@@ -5913,7 +5918,7 @@ class PlayoffApp:
         x = (dlg.winfo_screenwidth() - w)//2
         y = (dlg.winfo_screenheight() - h)//2
         dlg.geometry(f'{w}x{h}+{x}+{y}')
-        tk.Label(dlg, text='Zadej číslo nebo název týmu:').pack(anchor='w', padx=10, pady=(10,0))
+        tk.Label(dlg, text=self.t('bracket.enter_team_label')).pack(anchor='w', padx=10, pady=(10,0))
         ent = tk.Entry(dlg, width=60)
         ent.pack(padx=10, pady=8)
         ent.insert(0, slot.text)
@@ -5926,8 +5931,8 @@ class PlayoffApp:
             dlg.destroy()
         btnf = tk.Frame(dlg)
         btnf.pack(pady=6)
-        tk.Button(btnf, text='OK', command=on_ok).pack(side='left', padx=8)
-        tk.Button(btnf, text='Zrušit', command=on_cancel).pack(side='left')
+        tk.Button(btnf, text=self.t('common.ok'), command=on_ok).pack(side='left', padx=8)
+        tk.Button(btnf, text=self.t('common.cancel'), command=on_cancel).pack(side='left')
         dlg.bind('<Return>', lambda e: on_ok())
         dlg.bind('<Escape>', lambda e: on_cancel())
         self.root.wait_window(dlg)
@@ -5937,11 +5942,11 @@ class PlayoffApp:
             return
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Zadat vítěze")
+        dlg.title(self.t('bracket.enter_winner_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Jméno / číslo vítěze:").pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('bracket.enter_winner_label')).pack(padx=10, pady=(10, 4))
         ent = tk.Entry(dlg, width=40)
         ent.pack(padx=10, pady=6)
         ent.insert(0, self.current_winner)
@@ -5966,8 +5971,8 @@ class PlayoffApp:
 
         btn = tk.Frame(dlg)
         btn.pack(pady=10)
-        tk.Button(btn, text="OK", command=on_ok).pack(side="left", padx=6)
-        tk.Button(btn, text="Zrušit", command=on_cancel).pack(side="left", padx=6)
+        tk.Button(btn, text=self.t('common.ok'), command=on_ok).pack(side="left", padx=6)
+        tk.Button(btn, text=self.t('common.cancel'), command=on_cancel).pack(side="left", padx=6)
 
         dlg.bind("<Return>", lambda e: on_ok())
         dlg.bind("<Escape>", lambda e: on_cancel())
@@ -5980,7 +5985,7 @@ class PlayoffApp:
         winner = match.a.text.strip() if side == 'a' else match.b.text.strip()
 
         if not winner:
-            messagebox.showwarning('Upozornění', 'Pole je prázdné — nejdřív vyplň tým.')
+            messagebox.showwarning(self.t('common.warning'), self.t('bracket.empty_slot_warning'))
             return
 
         if r_idx + 1 < len(self.bracket.rounds):
@@ -5990,7 +5995,7 @@ class PlayoffApp:
             target = next_match.a if next_side == 'a' else next_match.b
 
             if target.text:
-                if not messagebox.askyesno('Přepsat?', 'V cílovém poli už něco je. Přepsat?'):
+                if not messagebox.askyesno(self.t('bracket.overwrite_title'), self.t('bracket.overwrite_target_message')):
                     return
 
             target.text = winner
@@ -6016,7 +6021,7 @@ class PlayoffApp:
             return
 
         if self.third_place["winner"]:
-            if not messagebox.askyesno("Přepsat?", "Vítěz pro 3. místo už existuje. Přepsat?"):
+            if not messagebox.askyesno(self.t('bracket.overwrite_title'), self.t('bracket.overwrite_third_place_message')):
                 return
 
         self.third_place["winner"] = val
@@ -6029,7 +6034,7 @@ class PlayoffApp:
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Nadpis 3. místa")
+        dlg.title(self.t('bracket.third_place_title'))
 
         ent = tk.Entry(dlg, width=30)
         ent.pack(padx=10, pady=10)
@@ -6041,7 +6046,7 @@ class PlayoffApp:
             dlg.destroy()
             self.redraw()
 
-        tk.Button(dlg, text="OK", command=ok).pack(pady=5)
+        tk.Button(dlg, text=self.t('common.ok'), command=ok).pack(pady=5)
         dlg.bind("<Return>", lambda e: ok())            
 
     # --- reset vs clear ---
@@ -6049,9 +6054,8 @@ class PlayoffApp:
         if not self.bracket:
             return
         if not messagebox.askyesno(
-            "Smazat obsah pavouka",
-            "Opravdu smazat všechny týmy, postupy a vítěze v pavouku?\n\n"
-            "Nastavení, názvy týmů a záznamy LAPS zůstanou zachovány.",
+            self.t('bracket.clear_content_title'),
+            self.t('bracket.clear_content_message'),
             parent=self.root,
         ):
             return
@@ -6074,9 +6078,8 @@ class PlayoffApp:
 
     def clear_all(self):
         if not messagebox.askyesno(
-            "Vymazat všechno",
-            "Opravdu odstranit pavouka, pozadí a všechny záznamy LAPS?\n\n"
-            "Tuto akci nelze vrátit zpět. Před pokračováním doporučujeme uložit nastavení do souboru.",
+            self.t('bracket.clear_all_title'),
+            self.t('bracket.clear_all_message'),
             icon="warning",
             parent=self.root,
         ):
@@ -6110,9 +6113,9 @@ class PlayoffApp:
 
     def load_bg_image(self):
         if not PIL_AVAILABLE:
-            messagebox.showerror('Chyba python Pillow', 'Pillow není nainstalován. Nainstaluj: pip install pillow')
+            messagebox.showerror(self.t('background.pillow_error_title'), self.t('background.pillow_missing'))
             return
-        path = filedialog.askopenfilename(title='Vyber obrázek', filetypes=[('Images','*.png;*.jpg;*.jpeg;*.bmp;*.gif')])
+        path = filedialog.askopenfilename(title=self.t('background.choose_image'), filetypes=[(self.t('background.images_file_type'),'*.png;*.jpg;*.jpeg;*.bmp;*.gif')])
         if not path:
             return
         try:
@@ -6121,10 +6124,10 @@ class PlayoffApp:
             self.bg_image = img
             self.bg_tk = None
             self.persist_user_settings(bg_path=self.bg_path)
-            messagebox.showinfo('Načteno', f'Načteno: {os.path.basename(path)}')
+            messagebox.showinfo(self.t('background.loaded_title'), self.t('background.loaded_message', path=os.path.basename(path)))
             self.redraw()
         except Exception as e:
-            messagebox.showerror('Chyba', str(e))
+            messagebox.showerror(self.t('common.error'), str(e))
 
     def remove_bg(self):
         self.bg_path = None
@@ -6132,13 +6135,13 @@ class PlayoffApp:
         self.bg_tk = None
         self.persist_user_settings(bg_path=None)
         self.redraw()
-        messagebox.showinfo('Hotovo', 'Pozadí bylo odstraněno')
+        messagebox.showinfo(self.t('setup.saved_title'), self.t('background.removed'))
 
     # --- help ---
     def show_help(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("Nápověda – Playoff generátor")
+        dlg.title(self.t('help.title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.geometry("800x600")
@@ -6342,7 +6345,7 @@ class PlayoffApp:
             text.tag_bind("repository_link", "<Leave>", lambda _event: text.config(cursor=""))
         text.config(state="disabled")
 
-        btn = tk.Button(dlg, text="Zavřít", command=dlg.destroy)
+        btn = tk.Button(dlg, text=self.t('common.close'), command=dlg.destroy)
         btn.pack(pady=8)
 
         dlg.bind("<Escape>", lambda e: dlg.destroy())
@@ -7082,7 +7085,7 @@ class PlayoffApp:
                 def edit_tp(field):
                     dlg = tk.Toplevel(self.root)
                     self.set_playoff_icon(dlg)
-                    dlg.title("3. místo")
+                    dlg.title(self.t('bracket.third_place'))
 
                     ent = tk.Entry(dlg, width=30)
                     ent.pack(padx=10, pady=10)
@@ -7094,7 +7097,7 @@ class PlayoffApp:
                         dlg.destroy()
                         self.redraw()
 
-                    tk.Button(dlg, text="OK", command=ok).pack(pady=5)
+                    tk.Button(dlg, text=self.t('common.ok'), command=ok).pack(pady=5)
                     dlg.bind("<Return>", lambda e: ok())
 
                 self.canvas.create_rectangle(
@@ -7223,11 +7226,11 @@ class PlayoffApp:
     def ask_laps_max_teams(self):
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title("LAPS max počet týmů")
+        dlg.title(self.t('laps.max_teams_title'))
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text="Sudý počet týmů (nejméně 2):").pack(padx=12, pady=(12, 6))
+        tk.Label(dlg, text=self.t('laps.max_teams_label')).pack(padx=12, pady=(12, 6))
         entry = tk.Entry(dlg, width=12)
         entry.insert(0, str(self.laps_max_teams))
         entry.pack(padx=12, pady=4)
@@ -7237,8 +7240,8 @@ class PlayoffApp:
             raw_value = entry.get().strip()
             if not raw_value.isdigit() or int(raw_value) < 2 or int(raw_value) % 2:
                 messagebox.showerror(
-                    "Chyba",
-                    "LAPS max počet týmů musí být sudé číslo nejméně 2.",
+                    self.t('common.error'),
+                    self.t('laps.max_teams_invalid'),
                     parent=dlg,
                 )
                 return
@@ -7253,8 +7256,8 @@ class PlayoffApp:
             )
             if maximum < highest_team_with_results:
                 messagebox.showerror(
-                    "Chyba",
-                    f"Výsledky již obsahují tým {highest_team_with_results}. Nejdříve vymažte historii LAPS.",
+                    self.t('common.error'),
+                    self.t('laps.max_teams_results_exist', team_id=highest_team_with_results),
                     parent=dlg,
                 )
                 return
@@ -7264,14 +7267,14 @@ class PlayoffApp:
             self.persist_user_settings(laps_max_teams=maximum)
             dlg.destroy()
 
-        tk.Button(dlg, text="Uložit", command=save_maximum).pack(pady=(6, 12))
+        tk.Button(dlg, text=self.t('common.save'), command=save_maximum).pack(pady=(6, 12))
         dlg.bind("<Return>", lambda _event: save_maximum())
         dlg.bind("<Escape>", lambda _event: dlg.destroy())
 
     def clear_all_laps_history(self, confirm=True, redraw=True):
         if confirm and not messagebox.askyesno(
-            "Potvrzení",
-            "Smazat všechny záznamy LAPS všech týmů?",
+            self.t('common.confirmation'),
+            self.t('laps.clear_all_history_confirmation'),
         ):
             return False
         self.laps_teams = {}
@@ -7734,19 +7737,19 @@ class PlayoffApp:
         return False
 
     def clear_laps_a(self):
-        if messagebox.askyesno("Potvrzení", "Smazat všechny záznamy A?"):
+        if messagebox.askyesno(self.t('common.confirmation'), self.t('laps.clear_a_confirmation')):
             self.laps_a.clear()
             self.lap_id_a = 1
             self.redraw()
 
     def clear_laps_b(self):
-        if messagebox.askyesno("Potvrzení", "Smazat všechny záznamy B?"):
+        if messagebox.askyesno(self.t('common.confirmation'), self.t('laps.clear_b_confirmation')):
             self.laps_b.clear()
             self.lap_id_b = 1
             self.redraw()
 
     def clear_laps_all(self):
-        if messagebox.askyesno("Potvrzení", "Smazat všechny záznamy A i B?"):
+        if messagebox.askyesno(self.t('common.confirmation'), self.t('laps.clear_both_confirmation')):
             self.laps_a.clear()
             self.laps_b.clear()
             self.lap_id_a = 1
@@ -7756,7 +7759,7 @@ class PlayoffApp:
     # --- PDF export ---
     def export_pdf(self):
         if not self.bracket:
-            messagebox.showerror("Chyba", "Nejprve vytvoř pavouka.")
+            messagebox.showerror(self.t('common.error'), self.t('pdf.bracket_required'))
             return
 
         # --- Font ---
@@ -7764,13 +7767,13 @@ class PlayoffApp:
             pdfmetrics.registerFont(TTFont("DejaVu", os.path.join(BASE_PATH, "DejaVuSans.ttf")))
         except Exception:
             messagebox.showerror(
-                "Chyba",
-                "Font DejaVuSans.ttf nebyl nalezen.\nUlož jej do stejné složky jako tento program."
+                self.t('common.error'),
+                self.t('pdf.font_missing_message')
             )
             return
 
         fname = filedialog.asksaveasfilename(defaultextension=".pdf",
-                                             filetypes=[("PDF", "*.pdf")])
+                                             filetypes=[(self.t('pdf.file_type'), "*.pdf")])
         if not fname:
             return
 
@@ -8267,9 +8270,9 @@ class PlayoffApp:
         # --- Save PDF ---
         try:
             pdf.save()
-            messagebox.showinfo("Hotovo", f"PDF uložen: {fname}")
+            messagebox.showinfo(self.t('setup.saved_title'), self.t('pdf.saved_message', path=fname))
         except Exception as e:
-            messagebox.showerror("Chyba", str(e))
+            messagebox.showerror(self.t('common.error'), str(e))
 
     def export_laps_pdf(self):
         try:
@@ -8278,14 +8281,14 @@ class PlayoffApp:
             )
         except Exception:
             messagebox.showerror(
-                "Chyba",
-                "Font DejaVuSans.ttf nebyl nalezen.",
+                self.t('common.error'),
+                self.t('pdf.font_missing_short_message'),
             )
             return False
 
         fname = filedialog.asksaveasfilename(
             defaultextension=".pdf",
-            filetypes=[("PDF", "*.pdf")],
+            filetypes=[(self.t('pdf.file_type'), "*.pdf")],
             initialfile="LAPS_vysledky.pdf",
         )
         if not fname:
@@ -8360,7 +8363,7 @@ class PlayoffApp:
                     pdf.rect(margin, y - 34, table_w, 34, stroke=1, fill=1)
                     pdf.setFillColor(black)
                     pdf.setFont("DejaVu", 11)
-                    pdf.drawCentredString(page_w / 2, y - 21, "Bez zaznamenaných jízd")
+                    pdf.drawCentredString(page_w / 2, y - 21, self.t('laps.pdf_no_records'))
                 else:
                     for index, record in enumerate(records):
                         milliseconds = int(record.get("ms", 0))
@@ -8382,7 +8385,7 @@ class PlayoffApp:
                             str(record.get("ride", index + 1)),
                             str(record.get("date", "")),
                             f"{record.get('time', '')} ({milliseconds} ms)",
-                            "NEPLATNÁ" if invalid else "PLATNÁ",
+                            self.t('laps.invalid') if invalid else self.t('laps.valid'),
                         )
                         x = margin
                         pdf.setFont("DejaVu", row_font_size)
@@ -8418,11 +8421,11 @@ class PlayoffApp:
                 pdf.showPage()
 
             pdf.save()
-            messagebox.showinfo("Hotovo", f"PDF LAPS uložen: {fname}")
+            messagebox.showinfo(self.t('setup.saved_title'), self.t('laps.pdf_saved_message', path=fname))
             return fname
         except Exception as error:
             self._log("PDF LAPS ERROR:", error)
-            messagebox.showerror("Chyba", str(error))
+            messagebox.showerror(self.t('common.error'), str(error))
             return False
 
 # --- run ---

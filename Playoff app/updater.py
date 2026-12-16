@@ -13,11 +13,27 @@ import urllib.request
 import tkinter as tk
 from tkinter import messagebox, ttk
 import certifi
+import json
+import i18n
 
 
 CHUNK_SIZE = 256 * 1024
 DOWNLOAD_TIMEOUT = 30
 RELEASE_DOWNLOAD_PREFIX = "https://github.com/pihrt-com/playoff/releases/download/"
+
+
+def updater_language():
+    path = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Playoff", ".playoff_settings.json")
+    try:
+        with open(path, encoding="utf-8") as settings_file:
+            code = str(json.load(settings_file).get("language", "cs")).lower()
+    except (OSError, ValueError, AttributeError):
+        code = "cs"
+    return i18n.normalize_language(code)
+
+
+def t(key, **values):
+    return i18n.translate(updater_language(), f"updater.{key}", **values)
 
 
 def configure_tls_certificates():
@@ -87,16 +103,16 @@ def validate_release_request(installer_url, version, sha256, size):
     version = str(version or "").strip()
     expected_url = f"{RELEASE_DOWNLOAD_PREFIX}{version}/PlayoffSetup_{version}.exe"
     if not version or installer_url != expected_url:
-        raise IntegrityError("Adresa instalátoru neodpovídá oficiálnímu HTTPS release Playoff.")
+        raise IntegrityError(t("invalid_url"))
     sha256 = str(sha256 or "").strip().lower()
     if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
-        raise IntegrityError("Chybí platný povinný SHA-256 součet instalátoru.")
+        raise IntegrityError(t("invalid_sha256"))
     try:
         size = int(size)
     except (TypeError, ValueError):
         size = 0
     if size <= 0:
-        raise IntegrityError("Chybí platná povinná velikost instalátoru.")
+        raise IntegrityError(t("invalid_size"))
     return sha256, size
 
 
@@ -115,20 +131,20 @@ def format_bytes(value):
 def describe_error(error):
     if isinstance(error, urllib.error.HTTPError):
         if error.code == 404:
-            return "Instalační soubor nebyl na serveru nalezen (HTTP 404)."
-        return f"Server vrátil chybu HTTP {error.code}."
+            return t("file_not_found")
+        return t("http_error", code=error.code)
     if isinstance(error, urllib.error.URLError):
         reason = error.reason
         if isinstance(reason, (socket.timeout, TimeoutError)):
-            return "Připojení k serveru vypršelo."
-        return "K serveru se nepodařilo připojit."
+            return t("connection_timeout")
+        return t("connection_failed")
     if isinstance(error, (socket.timeout, TimeoutError)):
-        return "Připojení k serveru vypršelo."
+        return t("connection_timeout")
     if isinstance(error, PermissionError):
-        return "Stažený soubor nelze uložit nebo spustit kvůli oprávnění systému."
+        return t("permission_error")
     if isinstance(error, IntegrityError):
         return str(error)
-    return f"Aktualizaci se nepodařilo dokončit: {error}"
+    return t("failed", error=error)
 
 
 def _content_length(response):
@@ -155,11 +171,11 @@ def download_installer(
     expected_size = int(expected_size or 0)
     cancel_event = cancel_event or threading.Event()
     if cancel_event.is_set():
-        raise DownloadCancelled("Stahování bylo zrušeno.")
+        raise DownloadCancelled(t("cancelled"))
     if len(expected_sha256) != 64 or any(char not in "0123456789abcdef" for char in expected_sha256):
-        raise IntegrityError("Chybí platný povinný SHA-256 součet instalátoru.")
+        raise IntegrityError(t("invalid_sha256"))
     if expected_size <= 0:
-        raise IntegrityError("Chybí platná povinná velikost instalátoru.")
+        raise IntegrityError(t("invalid_size"))
     part_path = destination + ".part"
     os.makedirs(os.path.dirname(destination), exist_ok=True)
 
@@ -185,7 +201,7 @@ def download_installer(
             with open(part_path, "wb") as output:
                 while True:
                     if cancel_event.is_set():
-                        raise DownloadCancelled("Stahování bylo zrušeno.")
+                        raise DownloadCancelled(t("cancelled"))
                     block = response.read(CHUNK_SIZE)
                     if not block:
                         break
@@ -196,15 +212,15 @@ def download_installer(
                         progress_callback(received, total)
 
         if cancel_event.is_set():
-            raise DownloadCancelled("Stahování bylo zrušeno.")
+            raise DownloadCancelled(t("cancelled"))
         if received == 0:
-            raise IntegrityError("Server vrátil prázdný instalační soubor.")
+            raise IntegrityError(t("empty_file"))
         if received != expected_size:
             raise IntegrityError(
-                f"Stažený soubor má nesprávnou velikost ({format_bytes(received)} místo {format_bytes(expected_size)})."
+                t("wrong_size", received=format_bytes(received), expected=format_bytes(expected_size))
             )
         if digest.hexdigest().lower() != expected_sha256:
-            raise IntegrityError("Kontrolní součet staženého instalátoru nesouhlasí.")
+            raise IntegrityError(t("bad_checksum"))
 
         os.replace(part_path, destination)
         return received, digest.hexdigest().lower()
@@ -234,7 +250,7 @@ def launch_installer(installer_path):
 
 def launch_original_application(target_path):
     if not target_path or not os.path.exists(target_path):
-        raise FileNotFoundError("Původní aplikace nebyla nalezena.")
+        raise FileNotFoundError(t("original_missing"))
     command = [target_path]
     if target_path.lower().endswith(".py"):
         command = [sys.executable, target_path]
@@ -259,7 +275,7 @@ class UpdaterWindow:
         self.running = False
         self.indeterminate = False
 
-        root.title("Aktualizace Playoff")
+        root.title(t("title"))
         set_playoff_icon(root)
         root.geometry("570x360")
         root.minsize(520, 330)
@@ -270,11 +286,11 @@ class UpdaterWindow:
 
         ttk.Label(
             container,
-            text="Aktualizace Playoff",
+            text=t("title"),
             font=("Arial", 15, "bold"),
         ).pack(anchor="w")
 
-        self.status_var = tk.StringVar(value="Připravuji aktualizaci…")
+        self.status_var = tk.StringVar(value=t("preparing"))
         ttk.Label(container, textvariable=self.status_var).pack(anchor="w", pady=(12, 5))
 
         self.progress = ttk.Progressbar(container, mode="determinate", maximum=100)
@@ -289,22 +305,22 @@ class UpdaterWindow:
         button_frame = ttk.Frame(container)
         button_frame.pack(fill="x", pady=(12, 0))
 
-        self.retry_button = ttk.Button(button_frame, text="Zkusit znovu", command=self.start_download)
+        self.retry_button = ttk.Button(button_frame, text=t("retry"), command=self.start_download)
         self.retry_button.pack(side="left")
         self.retry_button.pack_forget()
 
         self.restart_button = ttk.Button(
             button_frame,
-            text="Spustit původní Playoff",
+            text=t("restart"),
             command=self.restart_original,
         )
         self.restart_button.pack(side="left", padx=(8, 0))
         self.restart_button.pack_forget()
 
-        self.close_button = ttk.Button(button_frame, text="Zrušit", command=self.on_close)
+        self.close_button = ttk.Button(button_frame, text=t("cancel"), command=self.on_close)
         self.close_button.pack(side="right")
 
-        self.log("Updater byl spuštěn.")
+        self.log(t("started_log"))
         self.root.after(100, self.poll_events)
         if auto_start:
             self.root.after(150, self.start_download)
@@ -331,12 +347,12 @@ class UpdaterWindow:
         self.running = True
         self.cancel_event = threading.Event()
         self.progress.config(value=0)
-        self.status_var.set("Připojuji se k serveru…")
+        self.status_var.set(t("connecting"))
         self.detail_var.set("")
         self.retry_button.pack_forget()
         self.restart_button.pack_forget()
-        self.close_button.config(text="Zrušit", state="normal")
-        self.log("Připojuji se k serveru.")
+        self.close_button.config(text=t("cancel"), state="normal")
+        self.log(t("connecting_log"))
 
         self.worker = threading.Thread(target=self.download_worker, daemon=True)
         self.worker.start()
@@ -363,7 +379,7 @@ class UpdaterWindow:
                 cancel_event=self.cancel_event,
             )
             self.events.put(("verified", received, digest))
-            self.events.put(("status", "Spouštím instalaci…"))
+            self.events.put(("status", t("launching")))
             launch_installer(destination)
             self.events.put(("launched", destination))
         except DownloadCancelled:
@@ -372,7 +388,7 @@ class UpdaterWindow:
             self.events.put(("error", error))
 
     def handle_progress(self, received, total):
-        self.status_var.set("Stahuji instalační soubor…")
+        self.status_var.set(t("downloading"))
         if total > 0:
             self.set_indeterminate(False)
             percent = min(100, received * 100 / total)
@@ -382,13 +398,13 @@ class UpdaterWindow:
             )
         else:
             self.set_indeterminate(True)
-            self.detail_var.set(f"Staženo {format_bytes(received)}")
+            self.detail_var.set(t("downloaded", size=format_bytes(received)))
 
     def show_recovery_buttons(self):
         self.retry_button.pack(side="left")
         if self.args.target_exe and os.path.exists(self.args.target_exe):
             self.restart_button.pack(side="left", padx=(8, 0))
-        self.close_button.config(text="Zavřít", state="normal")
+        self.close_button.config(text=t("close"), state="normal")
 
     def poll_events(self):
         try:
@@ -400,35 +416,35 @@ class UpdaterWindow:
                 elif kind == "verified":
                     self.set_indeterminate(False)
                     self.progress.config(value=100)
-                    self.status_var.set("Stahování dokončeno. Ověřuji soubor…")
-                    self.detail_var.set(f"Staženo {format_bytes(event[1])}")
-                    self.log("Instalační soubor byl stažen a úspěšně ověřen.")
+                    self.status_var.set(t("verifying"))
+                    self.detail_var.set(t("downloaded", size=format_bytes(event[1])))
+                    self.log(t("verified"))
                 elif kind == "status":
                     self.status_var.set(event[1])
                     self.log(event[1])
                 elif kind == "launched":
                     self.running = False
-                    self.status_var.set("Instalátor byl spuštěn.")
-                    self.detail_var.set("Pokračujte v otevřeném okně instalace.")
-                    self.log("Instalátor byl spuštěn. Updater se ukončí.")
+                    self.status_var.set(t("launched"))
+                    self.detail_var.set(t("continue_installer"))
+                    self.log(t("exit_log"))
                     self.close_button.config(state="disabled")
                     self.root.after(1800, self.root.destroy)
                 elif kind == "cancelled":
                     self.running = False
                     self.set_indeterminate(False)
-                    self.status_var.set("Aktualizace byla zrušena.")
+                    self.status_var.set(t("cancelled_status"))
                     self.detail_var.set("")
-                    self.log("Stahování bylo zrušeno.")
+                    self.log(t("cancelled_log"))
                     self.show_recovery_buttons()
                 elif kind == "error":
                     self.running = False
                     self.set_indeterminate(False)
                     error = event[1]
                     friendly = describe_error(error)
-                    self.status_var.set("Aktualizace se nezdařila.")
+                    self.status_var.set(t("failed_status"))
                     self.detail_var.set(friendly)
                     self.log(f"CHYBA: {friendly}")
-                    self.log(f"Technické podrobnosti: {type(error).__name__}: {error}")
+                    self.log(t("technical_details", type=type(error).__name__, error=error))
                     self.show_recovery_buttons()
         except queue.Empty:
             pass
@@ -441,8 +457,8 @@ class UpdaterWindow:
             launch_original_application(self.args.target_exe)
         except Exception as error:
             messagebox.showerror(
-                "Aktualizace Playoff",
-                f"Původní aplikaci se nepodařilo spustit:\n{error}",
+                t("title"),
+                t("restart_failed", error=error),
                 parent=self.root,
             )
             return
@@ -451,7 +467,7 @@ class UpdaterWindow:
     def on_close(self):
         if self.running:
             self.cancel_event.set()
-            self.status_var.set("Ruším stahování…")
+            self.status_var.set(t("canceling"))
             self.close_button.config(state="disabled")
             return
         self.root.destroy()
@@ -475,8 +491,8 @@ def main(argv=None):
         root = tk.Tk()
         root.withdraw()
         messagebox.showerror(
-            "Aktualizace Playoff",
-            "Updater nedostal potřebné informace pro stažení aktualizace.",
+            t("title"),
+            t("arguments_missing"),
             parent=root,
         )
         root.destroy()
