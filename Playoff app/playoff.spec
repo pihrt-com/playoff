@@ -17,6 +17,7 @@ a = Analysis(
         ('settings.ico', '.'),    # IKONA nastavení
         ('usb_module.py', '.'),   # USB modul
         ('DejaVuSans.ttf', '.'),   # PDF font
+        ('i18n', 'i18n'),         # JSON katalogy uživatelského rozhraní
         (certifi.where(), 'certifi'),  # CA certifikáty pro HTTPS v one-file EXE
     ],
     hiddenimports=['PIL', 'PIL.Image', 'serial', 'certifi'],

@@ -1,0 +1,16 @@
+{
+  "app.title": "Playoff generator by Martin Pihrt © www.pihrt.com",
+  "language.name.cs": "Czech",
+  "language.name.sk": "Slovak",
+  "language.name.en": "English",
+  "language.name.de": "German",
+  "settings.language": "Language",
+  "settings.language.choose": "Choose language…",
+  "language.dialog.title": "Application language",
+  "language.dialog.description": "Choose the language for the complete user interface.",
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.close": "Close",
+  "common.error": "Error",
+  "common.info": "Information"
+}

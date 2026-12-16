@@ -1,0 +1,16 @@
+{
+  "app.title": "Generátor Playoff by Martin Pihrt © www.pihrt.com",
+  "language.name.cs": "Čeština",
+  "language.name.sk": "Slovenčina",
+  "language.name.en": "Angličtina",
+  "language.name.de": "Nemčina",
+  "settings.language": "Jazyk",
+  "settings.language.choose": "Vybrať jazyk…",
+  "language.dialog.title": "Jazyk aplikácie",
+  "language.dialog.description": "Vyberte jazyk celého používateľského rozhrania.",
+  "common.save": "Uložiť",
+  "common.cancel": "Zrušiť",
+  "common.close": "Zavrieť",
+  "common.error": "Chyba",
+  "common.info": "Informácia"
+}

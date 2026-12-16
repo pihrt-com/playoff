@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime
 import certifi
+import i18n
 import playoff_sounds as sounds
 
 try:
@@ -72,6 +73,20 @@ def configure_tls_certificates(cert_path=None):
 
 
 configure_tls_certificates()
+
+
+def user_settings_path():
+    return os.path.join(os.path.expanduser('~'), '.playoff_settings.json')
+
+
+def load_saved_language():
+    """Read only the language before Tk widgets are constructed."""
+    try:
+        with open(user_settings_path(), 'r', encoding='utf-8') as settings_file:
+            settings = json.load(settings_file)
+    except (OSError, json.JSONDecodeError):
+        return i18n.DEFAULT_LANGUAGE
+    return i18n.normalize_language(settings.get('language'))
 
 
 class BundledSSLContext(ssl.SSLContext):
@@ -862,6 +877,7 @@ class Bracket:
 # --- App ---
 class PlayoffApp:
     def __init__(self, root):
+        self.language = load_saved_language()
         self.sound_settings = sounds.normalize_sounds(None)
         self.laps_sound_warning_seconds = 10
         self.laps_sound_warning_played = False
@@ -870,7 +886,7 @@ class PlayoffApp:
         self.media_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="PlayoffMedia")
         self.media_job = None
         self.root = root
-        root.title("Playoff generátor by Martin Pihrt © www.pihrt.com")
+        root.title(self.t('app.title'))
         self.debug_events = deque(maxlen=800)
         self.debug_lock = threading.Lock()
         self.record_debug_event(f"Aplikace spuštěna, verze {APP_current}.")
@@ -4670,6 +4686,7 @@ class PlayoffApp:
 
         self._store_active_laps_pair()
         data = {
+            'language': self.language,
             'team_count': team_count,
             'odd_behavior': self.odd_behavior,
             'font_scale': self.font_scale,
@@ -4802,6 +4819,8 @@ class PlayoffApp:
     def apply_setup(self, data, background=None, *, portable=False):
         self.stop_countdowns_for_mode_change()
         self.load_sound_settings(data)
+        self.language = i18n.normalize_language(data.get('language', self.language))
+        self.root.title(self.t('app.title'))
         # rebuild bracket with exact count
         n = data.get('team_count', 0)
         self.odd_behavior = data.get('odd_behavior', 'manual')
@@ -5332,7 +5351,7 @@ class PlayoffApp:
 
     def persist_user_settings(self, *, raise_errors=False, **updates):
         try:
-            spath = os.path.join(os.path.expanduser('~'), '.playoff_settings.json')
+            spath = user_settings_path()
             data = {}
 
             if os.path.exists(spath):
@@ -5351,6 +5370,10 @@ class PlayoffApp:
             self._log(f"USER SETTINGS SAVE ERROR: {exc}")
             if raise_errors:
                 raise
+
+    def t(self, key, **values):
+        """Translate a stable UI key for the selected interface language."""
+        return i18n.translate(self.language, key, **values)
 
     def update_timer_visibility(self):
         try:

@@ -69,6 +69,7 @@ class UpdateManifestTests(unittest.TestCase):
 
         self.assertIn("icon='playoff.ico'", portable_spec)
         self.assertIn("('playoff.ico', '.')", portable_spec)
+        self.assertIn("('i18n', 'i18n')", portable_spec)
         self.assertIn("datas=[('playoff.ico', '.')]", updater_spec)
 
     def test_updater_command_contains_manifest_integrity_data(self):
