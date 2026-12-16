@@ -11,36 +11,6 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-## Aktuální změny – 16. 12. 2026
-
-16. 12. 2026 — `GitHub/playoff/Playoff app`: Dialog Pojmenování týmů už po zavření neuchovává obsluhu kolečka myši nad zničeným posuvníkem. Přepnutí zámku vždy překreslí pavouka, takže se přímé úpravy po zamknutí ihned zablokují a po odemknutí znovu zpřístupní. Průvodce Příprava soutěže má vlastní ikonu v Nastavení. Aktualizace vyžaduje SHA-256, velikost instalátoru a přesnou HTTPS adresu oficiálního GitHub release; při chybějícím nebo cizím údaji se nespustí.
-
-Kontrola aktualizace při spuštění nyní probíhá na pozadí bez hlášení, pokud je aplikace aktuální nebo není dostupný internet. Ruční položka `Nastavení → Kontrola aktualizace` nadále zobrazí výsledek a případnou chybu připojení.
-
-Přepnutí PLAYOFF/LAPS s připojenou bránou nyní spustí potvrzovanou synchronizaci. Indikátor GATE je během ní žlutý a START nelze odeslat, dokud brána nepotvrdí nový režim. Nastavení panelů i samostatný TEST ID-1 až TEST ID-4 probíhají na pozadí; tlačítko testu ukazuje průběh a po dokončení se výsledek objeví v horní liště a Debugu.
-
-Hlavní okno i USB dialog se přizpůsobují dostupné pracovní ploše. Rozsáhlý USB dialog má při menší výšce svislý posuvník, takže jsou dostupná všechna zařízení i tlačítka na notebooku nebo projektoru s nižším rozlišením.
-
-Nabídka Nastavení obsahuje průvodce `Příprava soutěže…` pro vytvoření pavouka, pojmenování týmů, ověření USB zařízení, potvrzený zkušební START a uložení konfigurace. Akce `Smazat jen obsah` a `Vymazat všechno` vyžadují potvrzení. Stav `EDITACE UZAMČENA` v horní liště vysvětluje, že jsou chráněny přímé úpravy pavouka, postupů, výsledků a záhlaví, zatímco USB, LAPS, ukládání a export zůstávají dostupné.
-
-Složka `GitHub/playoff/ROBO generátor pozadí` obsahuje samostatný program `ROBO_Generator.exe`, který po zadání roku vytvoří obrázek PNG 1920 × 1080 px s nápisem ROBO a rokem v dolní části. Obrázek načtěte v Playoff příkazem `Nastavení → Načíst pozadí`.
-
-Firmware `Arduino/matrix display/fw1.2` pokrývá všechny znaky použité v názvech škol a jménech soutěžících v seznamu ROBO 2025 pro CZ, DE, HR, CHN, SK a TR. Oproti verzi 1.1 doplňuje chorvatské `Ć/ć`, slovenské `Ľ/ľ` a diakritiku v pevné části příkazu `FIX:`. Záznamy čínských týmů jsou ve zdrojovém seznamu zapsané latinkou. Kontrola GitHub Actions ověřuje názvy vydání proti číslům verzí při vytvoření či úpravě vydání a při změnách hlavní větve.
-
-V Playoff 1.0.43 lze kliknutím přejmenovat jednotlivá modrá záhlaví tabulek LAPS samostatně pro A a B. Změny se ukládají do nastavení i projektu a zobrazí se také v exportu PDF.
-
-Firmware `Arduino/gate semaphore/fw1.9` vytváří na pinu 46 Arduina Mega obdélníkový signál přibližně 1 kHz pro vstup zesilovače. Časovač jej generuje nezávisle na přerušení při aktualizaci RGB LED. Signál sleduje společné pípání obou drah, zatímco pin 26 nadále ovládá aktivní pípák. Pin 46 není určen pro přímé připojení reproduktoru; vstup zesilovače musí být vhodný pro logický signál 0–5 V a mít společnou zem s Arduinem. Předchozí firmware 1.8 používá pin 28.
-
-Playoff 1.0.41 přidává nastavení zvuků pro PLAYOFF, LAPS, PROMO, provozní kliknutí a změny spojení USB. Nastavení lze přenést v ZIPu s vlastními zvuky a obrázkovým pozadím.
-
-Playoff 1.0.42 umožňuje vybrat a přidat více zvukových souborů najednou. Tlačítko Stop zvuku v horní liště a v dialogu Zvuky zastaví právě přehrávané zvuky.
-
-### Zvuky a přenos nastavení
-
-V nabídce **Nastavení → Zvuky** zvolte vestavěné pípnutí nebo přidejte vlastní WAV či MP3 na kartě **Knihovna zvuků**. Události jsou ve výchozím stavu vypnuté. U každé lze samostatně nastavit zvuk a hlasitost 0–100 %. **Test** přehraje vybraný zvuk i u vypnuté události. Upozornění LAPS zazní nejvýše jednou v každém cyklu, pokud je předstih kratší než celý odpočet.
-
-**Uložit do souboru (pouze nastavení)** vytvoří soubor .setup nebo JSON se stavem soutěže, volbami zvuků a odkazy na místní média. **Uložit do složky (ZIP)** přibalí celou knihovnu vlastních zvuků a právě použité obrázkové pozadí. Na druhém počítači otevřete ZIP příkazem **Načíst ze souboru**, který přijímá i původní .setup nebo JSON. Export může obsahovat uložený klíč ROBO a údaje soutěžících.
-
 ## Aplikace
 
 Magnetická tabule (takto to nemá vypadat)
@@ -291,3 +261,8 @@ https://www.printables.com/model/1658726-playoff-semaphore-for-robocompetition
 # PIHRT.COM
 
 https://pihrt.com/elektronika/493-playoff-app-pro-robovehicle
+
+# Code Signing Policy
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.• Committers and reviewers: Martin Pihrt (@pihrt-com)
+• Approvers: Martin Pihrt (@pihrt-com)
+• Privacy policy: This program does not transfer any user information to other networked systems unless specifically requested by the user (e.g., checking for updates via GitHub Releases).
