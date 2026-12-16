@@ -13,5 +13,5 @@
   "common.cancel": "Zrušit",
   "common.close": "Zavřít",
   "common.error": "Chyba",
-  "common.info": "Informace"
+  "common.info": "Informace", "common.stop_sound":"Stop zvuku", "status.usb_missing":"USB modul chybí", "status.gate_confirmed":"Brána potvrzena pro režim {mode}.", "status.gate_not_confirmed":"Brána nepotvrdila zvolený režim. START je zablokován.", "status.setting_gate":"Nastavuji bránu pro režim {mode}…", "status.edits_locked":"ÚPRAVY ZAKÁZÁNY", "status.edits_allowed":"ÚPRAVY POVOLENY", "guide.title":"Příprava soutěže", "guide.description":"Postupujte v pořadí. Průvodce nic nemaže ani neukládá bez vašeho potvrzení.", "guide.step1":"1. Vytvořit pavouka", "guide.step1_description":"Zvolte počet týmů a vytvořte soutěžní pavouk.", "guide.step2":"2. Pojmenovat týmy", "guide.step2_description":"Doplňte čísla, školu a soutěžící.", "guide.step3":"3. Ověřit bránu a panely", "guide.step3_description":"Nastavte COM porty a použijte TEST / RESET jednotlivých zařízení.", "guide.step4":"4. Zkušební START", "guide.step4_description":"Vyžádá potvrzení a použije skutečnou bránu.", "guide.step5":"5. Uložit konfiguraci", "guide.step5_description":"Uložte přenosný stav soutěže před zahájením.", "guide.test_start_title":"Zkušební START", "guide.test_start_message":"Opravdu odeslat START do připojené brány? Spustí se běžný závodní postup včetně odpočtu."
 }

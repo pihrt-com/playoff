@@ -13,5 +13,5 @@
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
   "common.error": "Fehler",
-  "common.info": "Information"
+  "common.info": "Information", "common.stop_sound":"Ton stoppen", "status.usb_missing":"USB-Modul fehlt", "status.gate_confirmed":"Tor bestätigte Modus {mode}.", "status.gate_not_confirmed":"Das Tor bestätigte den Modus nicht. START ist gesperrt.", "status.setting_gate":"Tor wird für Modus {mode} eingestellt…", "status.edits_locked":"BEARBEITUNG GESPERRT", "status.edits_allowed":"BEARBEITUNG ERLAUBT", "guide.title":"Wettbewerb vorbereiten", "guide.description":"Führen Sie die Schritte der Reihe nach aus.", "guide.step1":"1. Raster erstellen", "guide.step1_description":"Teamzahl wählen und Raster erstellen.", "guide.step2":"2. Teams benennen", "guide.step2_description":"Nummern, Schule und Teilnehmer eintragen.", "guide.step3":"3. Tor und Anzeigen prüfen", "guide.step3_description":"COM-Ports einstellen und TEST / RESET verwenden.", "guide.step4":"4. START testen", "guide.step4_description":"Bestätigung anfordern und das Tor verwenden.", "guide.step5":"5. Konfiguration speichern", "guide.step5_description":"Wettbewerbsstand vor Beginn speichern.", "guide.test_start_title":"START testen", "guide.test_start_message":"START wirklich an das angeschlossene Tor senden?"
 }

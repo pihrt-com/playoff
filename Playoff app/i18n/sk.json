@@ -13,5 +13,5 @@
   "common.cancel": "Zrušiť",
   "common.close": "Zavrieť",
   "common.error": "Chyba",
-  "common.info": "Informácia"
+  "common.info": "Informácia", "common.stop_sound":"Zastaviť zvuk", "status.usb_missing":"USB modul chýba", "status.gate_confirmed":"Brána potvrdila režim {mode}.", "status.gate_not_confirmed":"Brána nepotvrdila zvolený režim. START je zablokovaný.", "status.setting_gate":"Nastavujem bránu pre režim {mode}…", "status.edits_locked":"ÚPRAVY ZAKÁZANÉ", "status.edits_allowed":"ÚPRAVY POVOLENÉ", "guide.title":"Príprava súťaže", "guide.description":"Postupujte v poradí. Sprievodca nič nemaže ani neukladá bez potvrdenia.", "guide.step1":"1. Vytvoriť pavúka", "guide.step1_description":"Zvoľte počet tímov a vytvorte pavúka.", "guide.step2":"2. Pomenovať tímy", "guide.step2_description":"Doplňte čísla, školu a súťažiaceho.", "guide.step3":"3. Overiť bránu a panely", "guide.step3_description":"Nastavte COM porty a použite TEST / RESET.", "guide.step4":"4. Skúšobný START", "guide.step4_description":"Vyžiada potvrdenie a použije bránu.", "guide.step5":"5. Uložiť konfiguráciu", "guide.step5_description":"Uložte stav súťaže pred začatím.", "guide.test_start_title":"Skúšobný START", "guide.test_start_message":"Naozaj odoslať START do pripojenej brány?"
 }

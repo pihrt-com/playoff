@@ -1541,10 +1541,10 @@ class PlayoffApp:
         )
 
         self.start_btn.pack(side='right', padx=4)
-        tk.Button(toolbar, text="Stop zvuku", command=self.sound_player.stop).pack(side="right", padx=4)
+        tk.Button(toolbar, text=self.t('common.stop_sound'), command=self.sound_player.stop).pack(side="right", padx=4)
         if not USB_AVAILABLE:
             self.start_btn.config(state='disabled')
-            self.status_var.set('USB modul chybí')
+            self.status_var.set(self.t('status.usb_missing'))
 
         # top controls
         self.team_var = tk.StringVar(value="16")
@@ -2938,9 +2938,9 @@ class PlayoffApp:
             self.schedule_gate_resync()
             return
         if success and not getattr(self, "race_active", False):
-            report(f"Brána potvrzena pro režim {self.view_mode.upper()}.", "#2e7d32")
+            report(self.t('status.gate_confirmed', mode=self.view_mode.upper()), "#2e7d32")
         elif not success and str(getattr(self, "usb_port", "") or "").strip():
-            report("Brána nepotvrdila zvolený režim. START je zablokován.", "#c62828")
+            report(self.t('status.gate_not_confirmed'), "#c62828")
 
     def gate_ready_for_start(self):
         """A configured gate may start only after its latest sync completed."""
@@ -3011,7 +3011,7 @@ class PlayoffApp:
         if not (self.usb and str(getattr(self, "usb_port", "") or "").strip()):
             return
         self.gate_sync_state = "disconnected"
-        self.status_var.set(f"Nastavuji bránu pro režim {self.view_mode.upper()}…")
+        self.status_var.set(self.t('status.setting_gate', mode=self.view_mode.upper()))
         self.status_label.config(fg="#f57c00")
         if getattr(self, "gate_sync_pending", False):
             # The current worker may already be waiting for the old mode.
@@ -3659,34 +3659,34 @@ class PlayoffApp:
         if label is None:
             return
         if self.lock_edit:
-            label.config(text='ÚPRAVY ZAKÁZÁNY', fg='#c62828')
+            label.config(text=self.t('status.edits_locked'), fg='#c62828')
         else:
-            label.config(text='ÚPRAVY POVOLENY', fg='#2e7d32')
+            label.config(text=self.t('status.edits_allowed'), fg='#2e7d32')
 
     def open_competition_setup_guide(self):
         """Offer a short, non-destructive checklist for preparing a competition."""
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
-        dlg.title('Příprava soutěže')
+        dlg.title(self.t('guide.title'))
         dlg.transient(self.root)
         dlg.grab_set()
         dlg.resizable(False, False)
 
         frame = ttk.Frame(dlg, padding=16)
         frame.pack(fill='both', expand=True)
-        ttk.Label(frame, text='Příprava soutěže', font=('Arial', 15, 'bold')).pack(anchor='w')
+        ttk.Label(frame, text=self.t('guide.title'), font=('Arial', 15, 'bold')).pack(anchor='w')
         ttk.Label(
             frame,
-            text='Postupujte v pořadí. Průvodce nic nemaže ani neukládá bez vašeho potvrzení.',
+            text=self.t('guide.description'),
             wraplength=560,
         ).pack(anchor='w', pady=(6, 12))
 
         steps = (
-            ('1. Vytvořit pavouka', self.ask_team_count, 'Zvolte počet týmů a vytvořte soutěžní pavouk.'),
-            ('2. Pojmenovat týmy', self.open_team_naming_dialog, 'Doplňte čísla, školu a soutěžící.'),
-            ('3. Ověřit bránu a panely', self.open_usb_dialog, 'Nastavte COM porty a použijte TEST / RESET jednotlivých zařízení.'),
-            ('4. Zkušební START', self.start_guide_test, 'Vyžádá potvrzení a použije skutečnou bránu.'),
-            ('5. Uložit konfiguraci', self.save_setup, 'Uložte přenosný stav soutěže před zahájením.'),
+            (self.t('guide.step1'), self.ask_team_count, self.t('guide.step1_description')),
+            (self.t('guide.step2'), self.open_team_naming_dialog, self.t('guide.step2_description')),
+            (self.t('guide.step3'), self.open_usb_dialog, self.t('guide.step3_description')),
+            (self.t('guide.step4'), self.start_guide_test, self.t('guide.step4_description')),
+            (self.t('guide.step5'), self.save_setup, self.t('guide.step5_description')),
         )
         for title, command, description in steps:
             row = ttk.Frame(frame)
@@ -3694,13 +3694,13 @@ class PlayoffApp:
             tk.Button(row, text=title, command=command, width=25, anchor='w', padx=10).pack(side='left')
             ttk.Label(row, text=description, wraplength=330, justify='left').pack(side='left', padx=10)
 
-        ttk.Button(frame, text='Zavřít', command=dlg.destroy).pack(anchor='e', pady=(12, 0))
+        ttk.Button(frame, text=self.t('common.close'), command=dlg.destroy).pack(anchor='e', pady=(12, 0))
         dlg.bind('<Escape>', lambda _event: dlg.destroy())
 
     def start_guide_test(self):
         if not messagebox.askyesno(
-            'Zkušební START',
-            'Opravdu odeslat START do připojené brány? Spustí se běžný závodní postup včetně odpočtu.',
+            self.t('guide.test_start_title'),
+            self.t('guide.test_start_message'),
             icon='warning',
             parent=self.root,
         ):
@@ -5373,7 +5373,7 @@ class PlayoffApp:
 
     def t(self, key, **values):
         """Translate a stable UI key for the selected interface language."""
-        return i18n.translate(self.language, key, **values)
+        return i18n.translate(getattr(self, 'language', i18n.DEFAULT_LANGUAGE), key, **values)
 
     def update_timer_visibility(self):
         try:
