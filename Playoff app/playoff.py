@@ -1213,78 +1213,78 @@ class PlayoffApp:
         # teams
         self.menu_icons = self.build_settings_menu_icons()
         self.settings_menu.add_command(
-            label='Příprava soutěže…',
+            label=self.t('menu.guide'),
             image=self.menu_icons['guide'],
             compound='left',
             command=self.open_competition_setup_guide,
         )
         self.settings_menu.add_command(
-            label='Počet týmů',
+            label=self.t('menu.team_count'),
             image=self.menu_icons['teams'],
             compound='left',
             command=self.ask_team_count,
         )
-        self.settings_menu.add_command(label='Generovat týmy', command=self.generate_from_entry)
+        self.settings_menu.add_command(label=self.t('menu.generate_teams'), command=self.generate_from_entry)
         self.settings_menu.add_command(
-            label='Pojmenování týmů',
+            label=self.t('menu.team_names'),
             image=self.menu_icons['teams'],
             compound='left',
             command=self.open_team_naming_dialog,
         )
-        self.settings_menu.add_command(label='Smazat jen obsah', command=self.reset_values)
-        self.settings_menu.add_command(label='Vymazat všechno', command=self.clear_all)
-        self.settings_menu.add_checkbutton(label='Používat předkolo', variable=self.pre_round_var, command=self.toggle_pre_round)
-        self.settings_menu.add_checkbutton(label='Zobrazit 3. místo', variable=self.third_place_var, command=self.toggle_third_place)
+        self.settings_menu.add_command(label=self.t('menu.clear_content'), command=self.reset_values)
+        self.settings_menu.add_command(label=self.t('menu.clear_all'), command=self.clear_all)
+        self.settings_menu.add_checkbutton(label=self.t('menu.pre_round'), variable=self.pre_round_var, command=self.toggle_pre_round)
+        self.settings_menu.add_checkbutton(label=self.t('menu.third_place'), variable=self.third_place_var, command=self.toggle_third_place)
 
         # odd behavior
         odd_menu = tk.Menu(self.settings_menu, tearoff=0)
-        self.settings_menu.add_cascade(label='Chování při lichém počtu vítězů', menu=odd_menu)        
+        self.settings_menu.add_cascade(label=self.t('menu.odd_behavior'), menu=odd_menu)
         odd_menu.add_radiobutton(
-            label='Automatický BYE',
+            label=self.t('menu.odd_auto'),
             variable=self.odd_behavior_var,
             value='auto',
             command=lambda: self.set_odd_behavior('auto')
         )
 
         odd_menu.add_radiobutton(
-            label='Ruční postup',
+            label=self.t('menu.odd_manual'),
             variable=self.odd_behavior_var,
             value='manual',
             command=lambda: self.set_odd_behavior('manual')
         )
 
         odd_menu.add_radiobutton(
-            label='Čekající hráč',
+            label=self.t('menu.odd_waiting'),
             variable=self.odd_behavior_var,
             value='waiting',
             command=lambda: self.set_odd_behavior('waiting')
         )
 
         laps_menu = tk.Menu(self.settings_menu, tearoff=0)
-        self.settings_menu.add_cascade(label='LAPS', menu=laps_menu)
+        self.settings_menu.add_cascade(label=self.t('menu.laps'), menu=laps_menu)
         laps_menu.add_command(
-            label='LAPS max počet týmů',
+            label=self.t('menu.laps_max_teams'),
             command=self.ask_laps_max_teams,
         )
         laps_menu.add_command(
-            label='Vymazat tabulky A a B všech týmů',
+            label=self.t('menu.clear_laps'),
             command=self.clear_all_laps_history,
         )
 
         self.robo_import_menu = tk.Menu(self.settings_menu, tearoff=0)
         self.settings_menu.add_cascade(
-            label='Import online z ROBO',
+            label=self.t('menu.robo_import'),
             image=self.menu_icons['teams'],
             compound='left',
             menu=self.robo_import_menu,
         )
         self.robo_import_menu.add_command(
-            label='Nastavení importu…',
+            label=self.t('menu.robo_settings'),
             command=self.open_robo_import_settings,
         )
         self.robo_import_menu.add_separator()
         self.robo_import_menu.add_command(
-            label='Stáhnout a zobrazit náhled importu',
+            label=self.t('menu.robo_preview'),
             command=self.open_robo_import_preview,
         )
         self.robo_import_preview_menu_index = self.robo_import_menu.index('end')
@@ -1292,12 +1292,12 @@ class PlayoffApp:
 
         self.settings_menu.add_separator()
         self.settings_menu.add_command(
-            label='Načíst pozadí',
+            label=self.t('menu.load_background'),
             image=self.menu_icons['background_image'],
             compound='left',
             command=self.load_bg_image,
         )
-        self.settings_menu.add_command(label='Smazat pozadí', command=self.remove_bg)
+        self.settings_menu.add_command(label=self.t('menu.clear_background'), command=self.remove_bg)
 
         # font submenu
         font_menu = tk.Menu(self.settings_menu, tearoff=0)

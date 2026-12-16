@@ -8,6 +8,7 @@
   "settings.language.choose": "Choose language…",
   "language.dialog.title": "Application language",
   "language.dialog.description": "Choose the language for the complete user interface.",
+  "menu.guide": "Competition setup…", "menu.team_count": "Number of teams", "menu.generate_teams": "Generate teams", "menu.team_names": "Team names", "menu.clear_content": "Clear content only", "menu.clear_all": "Clear everything", "menu.pre_round": "Use preliminary round", "menu.third_place": "Show third place", "menu.odd_behavior": "Odd number of winners", "menu.odd_auto": "Automatic BYE", "menu.odd_manual": "Manual advance", "menu.odd_waiting": "Waiting player", "menu.laps": "LAPS", "menu.laps_max_teams": "LAPS maximum team count", "menu.clear_laps": "Clear A and B tables for all teams", "menu.robo_import": "Online import from ROBO", "menu.robo_settings": "Import settings…", "menu.robo_preview": "Download and preview import", "menu.load_background": "Load background", "menu.clear_background": "Remove background",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.close": "Close",

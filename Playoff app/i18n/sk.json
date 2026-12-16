@@ -8,6 +8,7 @@
   "settings.language.choose": "Vybrať jazyk…",
   "language.dialog.title": "Jazyk aplikácie",
   "language.dialog.description": "Vyberte jazyk celého používateľského rozhrania.",
+  "menu.guide": "Príprava súťaže…", "menu.team_count": "Počet tímov", "menu.generate_teams": "Vytvoriť tímy", "menu.team_names": "Pomenovanie tímov", "menu.clear_content": "Vymazať iba obsah", "menu.clear_all": "Vymazať všetko", "menu.pre_round": "Použiť predkolo", "menu.third_place": "Zobraziť 3. miesto", "menu.odd_behavior": "Správanie pri nepárnom počte víťazov", "menu.odd_auto": "Automatické BYE", "menu.odd_manual": "Ručný postup", "menu.odd_waiting": "Čakajúci hráč", "menu.laps": "LAPS", "menu.laps_max_teams": "LAPS – maximálny počet tímov", "menu.clear_laps": "Vymazať tabuľky A a B všetkých tímov", "menu.robo_import": "Online import z ROBO", "menu.robo_settings": "Nastavenie importu…", "menu.robo_preview": "Stiahnuť a zobraziť náhľad importu", "menu.load_background": "Načítať pozadie", "menu.clear_background": "Vymazať pozadie",
   "common.save": "Uložiť",
   "common.cancel": "Zrušiť",
   "common.close": "Zavrieť",

@@ -8,6 +8,7 @@
   "settings.language.choose": "Zvolit jazyk…",
   "language.dialog.title": "Jazyk aplikace",
   "language.dialog.description": "Vyberte jazyk celého uživatelského rozhraní.",
+  "menu.guide": "Příprava soutěže…", "menu.team_count": "Počet týmů", "menu.generate_teams": "Generovat týmy", "menu.team_names": "Pojmenování týmů", "menu.clear_content": "Smazat jen obsah", "menu.clear_all": "Vymazat všechno", "menu.pre_round": "Používat předkolo", "menu.third_place": "Zobrazit 3. místo", "menu.odd_behavior": "Chování při lichém počtu vítězů", "menu.odd_auto": "Automatický BYE", "menu.odd_manual": "Ruční postup", "menu.odd_waiting": "Čekající hráč", "menu.laps": "LAPS", "menu.laps_max_teams": "LAPS max počet týmů", "menu.clear_laps": "Vymazat tabulky A a B všech týmů", "menu.robo_import": "Import online z ROBO", "menu.robo_settings": "Nastavení importu…", "menu.robo_preview": "Stáhnout a zobrazit náhled importu", "menu.load_background": "Načíst pozadí", "menu.clear_background": "Smazat pozadí",
   "common.save": "Uložit",
   "common.cancel": "Zrušit",
   "common.close": "Zavřít",

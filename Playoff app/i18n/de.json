@@ -8,6 +8,7 @@
   "settings.language.choose": "Sprache auswählen…",
   "language.dialog.title": "Anwendungssprache",
   "language.dialog.description": "Wählen Sie die Sprache für die gesamte Benutzeroberfläche.",
+  "menu.guide": "Wettbewerb vorbereiten…", "menu.team_count": "Anzahl der Teams", "menu.generate_teams": "Teams erzeugen", "menu.team_names": "Teamnamen", "menu.clear_content": "Nur Inhalt löschen", "menu.clear_all": "Alles löschen", "menu.pre_round": "Vorrunde verwenden", "menu.third_place": "Dritten Platz anzeigen", "menu.odd_behavior": "Ungerade Anzahl der Gewinner", "menu.odd_auto": "Automatisches BYE", "menu.odd_manual": "Manuelles Weiterkommen", "menu.odd_waiting": "Wartender Spieler", "menu.laps": "LAPS", "menu.laps_max_teams": "LAPS – maximale Teamzahl", "menu.clear_laps": "A- und B-Tabellen aller Teams löschen", "menu.robo_import": "Online-Import von ROBO", "menu.robo_settings": "Importeinstellungen…", "menu.robo_preview": "Import herunterladen und Vorschau anzeigen", "menu.load_background": "Hintergrund laden", "menu.clear_background": "Hintergrund entfernen",
   "common.save": "Speichern",
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
