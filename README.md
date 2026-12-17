@@ -261,8 +261,3 @@ https://www.printables.com/model/1658726-playoff-semaphore-for-robocompetition
 # PIHRT.COM
 
 https://pihrt.com/clanky/playoff-app-pro-robovehicle
-
-# Code Signing Policy
-Free code signing provided by SignPath.io, certificate by SignPath Foundation.• Committers and reviewers: Martin Pihrt (@pihrt-com)
-• Approvers: Martin Pihrt (@pihrt-com)
-• Privacy policy: This program does not transfer any user information to other networked systems unless specifically requested by the user (e.g., checking for updates via GitHub Releases).
