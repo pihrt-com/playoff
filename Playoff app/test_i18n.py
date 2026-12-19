@@ -1,10 +1,10 @@
 import ast
 from pathlib import Path
 from string import Formatter
-import tempfile
-import tkinter as tk
+import subprocess
+import sys
+import textwrap
 import unittest
-from unittest import mock
 
 import i18n
 import playoff
@@ -84,34 +84,50 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_real_tk_menu_and_laps_canvas_use_each_selected_language(self):
-        host = tk.Tk()
-        host.withdraw()
-        try:
-            for code in i18n.LANGUAGES:
-                with self.subTest(language=code), tempfile.TemporaryDirectory() as profile:
-                    window = tk.Toplevel(host)
-                    window.withdraw()
-                    with mock.patch("playoff.load_saved_language", return_value=code), \
-                         mock.patch("playoff.os.path.expanduser", return_value=profile), \
-                         mock.patch.object(playoff.PlayoffApp, "check_for_update"):
-                        app = playoff.PlayoffApp(window)
-                    labels = {
-                        app.settings_menu.entrycget(index, "label")
-                        for index in range(app.settings_menu.index("end") + 1)
-                        if app.settings_menu.type(index) != "separator"
-                    }
-                    self.assertIn(i18n.translate(code, "settings.language"), labels)
-                    app.view_mode = "laps"
-                    app.draw_laps()
-                    canvas_text = {
-                        app.canvas.itemcget(item, "text")
-                        for item in app.canvas.find_all()
-                        if app.canvas.type(item) == "text"
-                    }
-                    self.assertIn(i18n.translate(code, "laps.team_button"), canvas_text)
-                    app.on_close()
-        finally:
-            host.destroy()
+        script = textwrap.dedent("""
+            import tempfile
+            import tkinter as tk
+            from unittest import mock
+            import i18n
+            import playoff
+
+            host = tk.Tk()
+            host.withdraw()
+            try:
+                for code in i18n.LANGUAGES:
+                    with tempfile.TemporaryDirectory() as profile:
+                        window = tk.Toplevel(host)
+                        window.withdraw()
+                        with mock.patch("playoff.load_saved_language", return_value=code), \\
+                             mock.patch("playoff.os.path.expanduser", return_value=profile), \\
+                             mock.patch.object(playoff.PlayoffApp, "check_for_update"):
+                            app = playoff.PlayoffApp(window)
+                            labels = {
+                                app.settings_menu.entrycget(index, "label")
+                                for index in range(app.settings_menu.index("end") + 1)
+                                if app.settings_menu.type(index) != "separator"
+                            }
+                            assert i18n.translate(code, "settings.language") in labels
+                            app.view_mode = "laps"
+                            app.draw_laps()
+                            canvas_text = {
+                                app.canvas.itemcget(item, "text")
+                                for item in app.canvas.find_all()
+                                if app.canvas.type(item) == "text"
+                            }
+                            assert i18n.translate(code, "laps.team_button") in canvas_text
+                            app.on_close()
+            finally:
+                host.destroy()
+        """)
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_key_is_visible_to_developers(self):
         self.assertEqual(i18n.translate("en", "missing.key"), "missing.key")

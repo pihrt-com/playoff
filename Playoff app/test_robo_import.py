@@ -35,6 +35,11 @@ def make_app():
 
 
 class RoboImportTests(unittest.TestCase):
+    def setUp(self):
+        self.language_patch = mock.patch("playoff.load_saved_language", return_value="cs")
+        self.language_patch.start()
+        self.addCleanup(self.language_patch.stop)
+
     def test_tls_configuration_uses_existing_ca_file(self):
         with tempfile.NamedTemporaryFile() as certificate:
             with mock.patch.dict(os.environ, {"SSL_CERT_FILE": "missing.pem"}):

@@ -1,10 +1,16 @@
 import unittest
+from unittest import mock
 
 import i18n
 import playoff
 
 
 class USBPortSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.language_patch = mock.patch("playoff.load_saved_language", return_value="cs")
+        self.language_patch.start()
+        self.addCleanup(self.language_patch.stop)
+
     def test_disabled_choice_is_persisted_as_empty_port(self):
         self.assertEqual(
             playoff.normalize_usb_port_choice(i18n.translate("cs", "usb.disabled")),

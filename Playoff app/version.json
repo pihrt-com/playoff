@@ -1,7 +1,7 @@
 {
-  "version": "1.0.43",
-  "url": "https://github.com/pihrt-com/playoff/releases/download/1.0.43/PlayoffSetup_1.0.43.exe",
-  "sha256": "004021e12e6169b8219eced8ad8eb27bdba9c9e5fc5dcc56cc82bb2a2430846a",
-  "size": 38559317,
-  "notes": "V tabulkách LAPS lze kliknutím přejmenovat všechna záhlaví sloupců samostatně pro dráhu A a B. Názvy se ukládají a zobrazují také v exportu PDF."
+  "version": "1.0.44",
+  "url": "https://github.com/pihrt-com/playoff/releases/download/1.0.44/PlayoffSetup_1.0.44.exe",
+  "sha256": "0733e2473f5653e8b4b00f97b687f7fe9cef2fc45d8afa0fa9e31ff05364cfbb",
+  "size": 42368318,
+  "notes": "Playoff je nyní kompletně přeložen do češtiny, slovenštiny, angličtiny a němčiny. Zvolený jazyk se používá v menu, dialozích, stavových zprávách, LAPS, PDF, diagnostice, USB, zvucích, ROBO i updateru. Vylepšena byla také bezpečnost aktualizací, synchronizace brány, obnova panelů a průvodce přípravou soutěže."
 }

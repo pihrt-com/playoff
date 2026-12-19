@@ -42,6 +42,11 @@ class FakeResponse:
 
 
 class UpdaterDownloadTests(unittest.TestCase):
+    def setUp(self):
+        self.language_patch = mock.patch("updater.updater_language", return_value="cs")
+        self.language_patch.start()
+        self.addCleanup(self.language_patch.stop)
+
     def test_download_reports_progress_and_verifies_file(self):
         data = b"Playoff installer data" * 100
         expected_hash = hashlib.sha256(data).hexdigest()
@@ -133,6 +138,11 @@ class UpdaterDownloadTests(unittest.TestCase):
 
 
 class UpdaterWindowTests(unittest.TestCase):
+    def setUp(self):
+        self.language_patch = mock.patch("updater.updater_language", return_value="cs")
+        self.language_patch.start()
+        self.addCleanup(self.language_patch.stop)
+
     def test_playoff_icon_is_applied_to_window(self):
         window = mock.Mock()
 

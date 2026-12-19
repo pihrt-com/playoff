@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import i18n
 import playoff
 
 
@@ -86,17 +87,18 @@ def make_app():
 
 class PromoTests(unittest.TestCase):
     def test_promo_text_accepts_ascii_and_rejects_unsupported_input(self):
-        self.assertEqual(
-            playoff.validate_promo_text(" ROBO2026 "),
-            (True, " ROBO2026 ", ""),
-        )
-        self.assertEqual(playoff.validate_promo_text("   "), (True, "", ""))
-        valid, _text, error = playoff.validate_promo_text("Příliš žluťoučký")
-        self.assertFalse(valid)
-        self.assertIn("bez diakritiky", error)
-        valid, _text, error = playoff.validate_promo_text("X" * 80)
-        self.assertFalse(valid)
-        self.assertIn("79", error)
+        with mock.patch("playoff.load_saved_language", return_value="cs"):
+            self.assertEqual(
+                playoff.validate_promo_text(" ROBO2026 "),
+                (True, " ROBO2026 ", ""),
+            )
+            self.assertEqual(playoff.validate_promo_text("   "), (True, "", ""))
+            valid, _text, error = playoff.validate_promo_text("Příliš žluťoučký")
+            self.assertFalse(valid)
+            self.assertEqual(error, i18n.translate("cs", "promo.ascii_only"))
+            valid, _text, error = playoff.validate_promo_text("X" * 80)
+            self.assertFalse(valid)
+            self.assertEqual(error, i18n.translate("cs", "promo.text_too_long", maximum=79))
 
     def test_continuous_promo_sends_circular_windows_to_all_displays(self):
         app = make_app()
