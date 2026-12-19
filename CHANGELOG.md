@@ -2,6 +2,7 @@
 
 ## Připravované změny
 
+- Dokončen překlad aktivního uživatelského rozhraní do češtiny, slovenštiny, angličtiny a němčiny. Katalogy nyní pokrývají menu, výchozí názvy kol a tabulek, LAPS, PDF, stavové a diagnostické zprávy, ROBO, zvuky, USB i updater; updater čte jazyk ze stejného uživatelského nastavení jako hlavní aplikace.
 - Dialog Pojmenování týmů váže kolečko myši pouze na svůj živý posuvník; po zavření proto nevzniká Tkinter chyba pro zničený Canvas. Přepnutí zámku úprav vždy překreslí pavouka a průvodce Příprava soutěže má v Nastavení vlastní ikonu.
 - Aktualizační manifest i updater odmítnou neúplné integritní údaje a URL mimo přesný HTTPS release `github.com/pihrt-com/playoff`; SHA-256 a velikost instalátoru jsou povinné.
 - Kontrola aktualizace při spuštění běží na pozadí a bez rušivého dialogu; ruční kontrola z nabídky dál zobrazí výsledek.

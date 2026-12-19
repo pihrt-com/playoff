@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import os
 import tempfile
 import threading
@@ -8,8 +9,19 @@ import unittest
 import urllib.error
 from types import SimpleNamespace
 from unittest import mock
+from pathlib import Path
 
 import updater
+
+
+class UpdaterLanguageTests(unittest.TestCase):
+    def test_updater_reads_the_same_language_setting_as_the_application(self):
+        with tempfile.TemporaryDirectory() as profile:
+            Path(profile, ".playoff_settings.json").write_text(
+                json.dumps({"language": "de"}), encoding="utf-8"
+            )
+            with mock.patch("updater.os.path.expanduser", return_value=profile):
+                self.assertEqual(updater.updater_language(), "de")
 
 
 class FakeResponse:

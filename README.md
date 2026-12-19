@@ -11,6 +11,8 @@ V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadávám
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
+Uživatelské rozhraní lze v nabídce Nastavení přepnout mezi češtinou, slovenštinou, angličtinou a němčinou. Zvolený jazyk se po restartu použije v menu, dialogových a stavových zprávách, LAPS, PDF exportech, diagnostice USB i samostatném updateru.
+
 ## Aplikace
 
 Magnetická tabule (takto to nemá vypadat)

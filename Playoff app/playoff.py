@@ -30,26 +30,6 @@ import certifi
 import i18n
 import playoff_sounds as sounds
 
-try:
-    from reportlab.pdfgen import canvas as rl_canvas
-    from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.colors import HexColor, black
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-except ImportError:
-    messagebox.showerror(
-        "Chyba",
-        "Pro vektorový PDF export je potřeba knihovna reportlab:\n\npip install reportlab"
-    )
-
-try:
-    from openpyxl import Workbook, load_workbook
-except ImportError:
-    messagebox.showerror(
-        "Chyba",
-        "Pro import/export excell je potřeba knihovna openpyxl:\n\npip install openpyxl"
-    )    
-
 # universal path to resources (works in Python and PyInstaller EXE)
 if getattr(sys, 'frozen', False):
     BASE_PATH = sys._MEIPASS
@@ -87,6 +67,26 @@ def load_saved_language():
     except (OSError, json.JSONDecodeError):
         return i18n.DEFAULT_LANGUAGE
     return i18n.normalize_language(settings.get('language'))
+
+
+def module_t(key, language=None, **values):
+    """Translate text produced outside a PlayoffApp instance."""
+    return i18n.translate(language or load_saved_language(), key, **values)
+
+
+try:
+    from reportlab.pdfgen import canvas as rl_canvas
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.colors import HexColor, black
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+except ImportError:
+    messagebox.showerror(module_t('common.error'), module_t('dependency.reportlab'))
+
+try:
+    from openpyxl import Workbook, load_workbook
+except ImportError:
+    messagebox.showerror(module_t('common.error'), module_t('dependency.openpyxl'))
 
 
 class BundledSSLContext(ssl.SSLContext):
@@ -135,7 +135,7 @@ def is_newer_version(candidate, current):
 def update_notes_text(update_info):
     """Return the release summary shown before the user starts an update."""
     notes = str((update_info or {}).get("notes", "") or "").strip()
-    return notes or "Popis změn této verze není k dispozici."
+    return notes or module_t('update.notes_missing')
 
 
 def fetch_update_info(opener=None):
@@ -144,48 +144,60 @@ def fetch_update_info(opener=None):
     with opener(update_check_link, timeout=3, context=tls_context()) as response:
         info = json.loads(response.read().decode("utf-8"))
     if not isinstance(info, dict):
-        raise ValueError("Aktualizační manifest nemá očekávaný formát.")
+        raise ValueError(module_t('update.manifest_format'))
     return validate_update_info(info)
 
 
 def validate_update_info(info):
     """Accept only complete metadata for this project's official HTTPS release."""
     if not isinstance(info, dict):
-        raise ValueError("Aktualizační manifest nemá očekávaný formát.")
+        raise ValueError(module_t('update.manifest_format'))
     version = str(info.get("version") or "").strip()
     if not version or any(not part.isdigit() for part in version.split(".")):
-        raise ValueError("Aktualizační manifest obsahuje neplatnou verzi.")
+        raise ValueError(module_t('update.manifest_version'))
     expected_url = f"{release_download_prefix}{version}/PlayoffSetup_{version}.exe"
     installer_url = str(info.get("url") or "").strip()
     if installer_url != expected_url:
-        raise ValueError("Aktualizační manifest neukazuje na očekávaný HTTPS release Playoff.")
+        raise ValueError(module_t('update.manifest_url'))
     sha256 = str(info.get("sha256") or "").strip().lower()
     if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
-        raise ValueError("Aktualizační manifest neobsahuje platný SHA-256 součet.")
+        raise ValueError(module_t('update.manifest_sha256'))
     try:
         size = int(info.get("size"))
     except (TypeError, ValueError):
         size = 0
     if size <= 0:
-        raise ValueError("Aktualizační manifest neobsahuje platnou velikost instalátoru.")
+        raise ValueError(module_t('update.manifest_size'))
     validated = dict(info)
     validated.update({"version": version, "url": installer_url, "sha256": sha256, "size": size})
     return validated
 
 
-TEAM_TABLE_DEFAULT_TITLE = "Účastníci soutěže"
-TEAM_TABLE_DEFAULT_HEADERS = ("ID", "Škola / adresa školy", "Jméno soutěžícího", "Nejlepší čas jízdy")
-LAPS_DEFAULT_HEADERS = ("ID", "Jízda", "Vloženo", "Čas", "Platnost")
+TEAM_TABLE_DEFAULT_HEADER_KEYS = ('teams.id_short', 'teams.school', 'teams.participant', 'teams.best_time')
+LAPS_DEFAULT_HEADER_KEYS = ('teams.id_short', 'laps.ride', 'laps.inserted', 'laps.time', 'laps.validity')
 
 
-def normalize_laps_headers(value):
+def team_table_default_title(language=None):
+    return module_t('teams.table_default_title', language)
+
+
+def team_table_default_headers(language=None):
+    return tuple(module_t(key, language) for key in TEAM_TABLE_DEFAULT_HEADER_KEYS)
+
+
+def laps_default_headers(language=None):
+    return tuple(module_t(key, language) for key in LAPS_DEFAULT_HEADER_KEYS)
+
+
+def normalize_laps_headers(value, language=None):
     value = value if isinstance(value, dict) else {}
     result = {}
+    defaults = laps_default_headers(language)
     for lane in ("a", "b"):
         raw = value.get(lane)
         raw = raw if isinstance(raw, (list, tuple)) else ()
         result[lane] = [str(raw[i]).strip() if i < len(raw) and raw[i] is not None and str(raw[i]).strip() else default
-                        for i, default in enumerate(LAPS_DEFAULT_HEADERS)]
+                        for i, default in enumerate(defaults)]
     return result
 TEAM_RECORD_FIELDS = ("id", "school", "participant", "best_time")
 DEFAULT_LINE_WIDTH = 4
@@ -217,10 +229,11 @@ def team_record_from_excel_row(row):
     ))
 
 
-def normalize_team_table_headers(headers):
-    values = list(headers or ())[:len(TEAM_TABLE_DEFAULT_HEADERS)]
-    values.extend(TEAM_TABLE_DEFAULT_HEADERS[len(values):])
-    return [str(value or default) for value, default in zip(values, TEAM_TABLE_DEFAULT_HEADERS)]
+def normalize_team_table_headers(headers, language=None):
+    defaults = team_table_default_headers(language)
+    values = list(headers or ())[:len(defaults)]
+    values.extend(defaults[len(values):])
+    return [str(value or default) for value, default in zip(values, defaults)]
 
 
 def team_table_best_time_font_size(table_font_size, row_height):
@@ -327,10 +340,10 @@ def normalize_robo_import_rules(value):
     return {"pre_round": pre_round, "round_1": normalized_round_1}
 
 
-def robo_import_rule_label(rule):
+def robo_import_rule_label(rule, translator=module_t):
     if rule.get("source") == "pre_winner":
-        return f"Vítěz předkola {rule['match']}"
-    return f"Pořadí {rule['rank']}"
+        return translator('robo.pre_winner_choice', match=rule['match'])
+    return translator('robo.rank_choice', rank=rule['rank'])
 
 
 def validate_robo_import_rules(rules):
@@ -340,13 +353,13 @@ def validate_robo_import_rules(rules):
     direct = [rule["rank"] for rule in rules["round_1"] if rule["source"] == "rank"]
     winners = [rule["match"] for rule in rules["round_1"] if rule["source"] == "pre_winner"]
     if any(rank < 1 for rank in pre_round + direct):
-        raise ValueError("Pořadí týmů musí být kladné číslo.")
+        raise ValueError(module_t('robo.rules_positive'))
     if len(set(pre_round)) != len(pre_round):
-        raise ValueError("Pravidlo předkola používá stejné pořadí vícekrát.")
+        raise ValueError(module_t('robo.rules_duplicate_pre_round'))
     if len(set(pre_round + direct)) != len(pre_round + direct):
-        raise ValueError("Stejný tým podle pořadí je v klíči použit vícekrát.")
+        raise ValueError(module_t('robo.rules_duplicate_rank'))
     if sorted(winners) != list(range(1, 9)):
-        raise ValueError("Osmifinále musí používat každého vítěze předkola právě jednou.")
+        raise ValueError(module_t('robo.rules_pre_winners'))
     return rules
 
 
@@ -371,10 +384,10 @@ def normalize_robo_import_links(value):
 def robo_import_plan(payload, rules):
     """Validate a ROBO v1 response and map its ranking to the configured bracket key."""
     if not isinstance(payload, dict) or payload.get("api_version") != "v1":
-        raise ValueError("Server nevrátil podporovanou odpověď ROBO API v1.")
+        raise ValueError(module_t('robo.api_version'))
     teams = payload.get("teams")
     if not isinstance(teams, list):
-        raise ValueError("Odpověď ROBO neobsahuje seznam týmů.")
+        raise ValueError(module_t('robo.teams_missing'))
     ranking = {}
     for team in teams:
         if not isinstance(team, dict) or team.get("rank") is None:
@@ -383,11 +396,11 @@ def robo_import_plan(payload, rules):
             rank = int(team["rank"])
             team_number = int(team["team_number"])
         except (KeyError, TypeError, ValueError):
-            raise ValueError("ROBO v odpovědi obsahuje neplatné pořadí nebo číslo týmu.") from None
+            raise ValueError(module_t('robo.invalid_team')) from None
         if rank < 1 or team_number < 1:
-            raise ValueError("ROBO v odpovědi obsahuje neplatné pořadí nebo číslo týmu.")
+            raise ValueError(module_t('robo.invalid_team'))
         if rank in ranking:
-            raise ValueError(f"ROBO v odpovědi obsahuje pořadí {rank} vícekrát.")
+            raise ValueError(module_t('robo.duplicate_rank', rank=rank))
         ranking[rank] = str(team_number)
 
     rules = validate_robo_import_rules(rules)
@@ -397,10 +410,7 @@ def robo_import_plan(payload, rules):
     )
     missing = sorted(rank for rank in required_ranks if rank not in ranking)
     if missing:
-        raise ValueError(
-            "ROBO zatím nemá zařazené potřebné pořadí: "
-            + ", ".join(str(rank) for rank in missing) + "."
-        )
+        raise ValueError(module_t('robo.missing_ranks', ranks=", ".join(str(rank) for rank in missing)))
 
     pre_round = list(rules["pre_round"])
     round_1 = []
@@ -415,7 +425,7 @@ def robo_import_plan(payload, rules):
                 "side": "a" if position % 2 == 0 else "b",
             }
     if len(links) != 8:
-        raise ValueError("Pravidlo osmifinále musí obsahovat právě osm vítězů předkola.")
+        raise ValueError(module_t('robo.rules_eight_winners'))
     return {
         "pre_round": [ranking[rank] for rank in pre_round],
         "round_1": round_1,
@@ -430,9 +440,9 @@ def robo_import_url(endpoint, api_key):
     endpoint = str(endpoint or "").strip()
     api_key = str(api_key or "").strip()
     if not endpoint.startswith("https://"):
-        raise ValueError("Adresa ROBO API musí začínat https://.")
+        raise ValueError(module_t('robo.invalid_url'))
     if not api_key:
-        raise ValueError("Zadejte API klíč pro ROBO.")
+        raise ValueError(module_t('robo.api_key_required'))
     parts = urllib.parse.urlsplit(endpoint)
     query = dict(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
     query["key"] = api_key
@@ -453,13 +463,13 @@ def download_robo_import(endpoint, api_key):
         ) as response:
             data = response.read(ROBO_IMPORT_MAX_RESPONSE_BYTES + 1)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise ValueError(f"JSON z ROBO se nepodařilo stáhnout: {error}") from None
+        raise ValueError(module_t('robo.download_failed', error=error)) from None
     if len(data) > ROBO_IMPORT_MAX_RESPONSE_BYTES:
-        raise ValueError("Odpověď ROBO je příliš velká.")
+        raise ValueError(module_t('robo.response_too_large'))
     try:
         return json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ValueError("ROBO nevrátilo platný JSON.") from None
+        raise ValueError(module_t('robo.invalid_json')) from None
 
 
 # Pillow optional
@@ -507,20 +517,10 @@ DEFAULT_USB_DISPLAY_A_BAUD = 115200
 DEFAULT_USB_DISPLAY_B_BAUD = 115200
 DEFAULT_MATRIX_DISPLAY_A_BAUD = 115200
 DEFAULT_MATRIX_DISPLAY_B_BAUD = 115200
-USB_PORT_DISABLED_LABEL    = "Nepoužívat"
-
-PANEL_CONTENT_LABELS = {
-    "countdown": "Odpočet 00:00",
-    "lap_a": "Stopky A",
-    "lap_b": "Stopky B",
-    "countdown_lap_a": "Odpočet + stopky A",
-    "countdown_lap_b": "Odpočet + stopky B",
-    "team_a": "Tým A a soutěžící",
-    "team_b": "Tým B a soutěžící",
-    "team_a_fixed": "Tým A a soutěžící – statický tým",
-    "team_b_fixed": "Tým B a soutěžící – statický tým",
-}
-PANEL_CONTENT_KEYS = tuple(PANEL_CONTENT_LABELS)
+PANEL_CONTENT_KEYS = (
+    "countdown", "lap_a", "lap_b", "countdown_lap_a", "countdown_lap_b",
+    "team_a", "team_b", "team_a_fixed", "team_b_fixed",
+)
 PANEL_COMBINED_CONTENTS = {
     "countdown_lap_a": ("countdown", "lap_a"),
     "countdown_lap_b": ("countdown", "lap_b"),
@@ -540,11 +540,7 @@ PROMO_SCROLL_MAX_MS        = 1000
 PROMO_SCROLL_STEP_MS       = 50
 DEFAULT_PROMO_SCROLL_MS    = 250
 DEFAULT_PROMO_MODE         = "continuous"
-PROMO_MODE_LABELS          = {
-    "continuous": "Plynulá rotace (FW 1.0)",
-    "firmware": "Rolování řízené panelem (SCR)",
-    "static": "Statický text (TXT)",
-}
+PROMO_MODES                = ("continuous", "firmware", "static")
 
 
 def normalize_led_refresh(value):
@@ -633,15 +629,15 @@ def validate_promo_text(value):
     if not text.strip():
         text = ""
     if len(text) > PROMO_TEXT_MAX_LENGTH:
-        return False, text, f"Text může mít nejvýše {PROMO_TEXT_MAX_LENGTH} znaků."
+        return False, text, module_t('promo.text_too_long', maximum=PROMO_TEXT_MAX_LENGTH)
     if any(ord(char) < 32 or ord(char) > 126 for char in text):
-        return False, text, "Použijte pouze základní znaky bez diakritiky."
+        return False, text, module_t('promo.ascii_only')
     return True, text, ""
 
 
 def normalize_promo_mode(value):
     mode = str(value or "").strip().lower()
-    if mode in PROMO_MODE_LABELS:
+    if mode in PROMO_MODES:
         return mode
     return DEFAULT_PROMO_MODE
 
@@ -712,17 +708,18 @@ def normalize_usb_port_choice(value):
 
 def usb_port_choice(port):
     """Return the value displayed in a USB port combobox."""
-    return str(port or "").strip() or USB_PORT_DISABLED_LABEL
+    return str(port or "").strip() or module_t('usb.disabled')
 
 
-def find_usb_port_conflict(gate_port, display_port_a, display_port_b, matrix_port_a="", matrix_port_b=""):
+def find_usb_port_conflict(gate_port, display_port_a, display_port_b, matrix_port_a="", matrix_port_b="", translator=None):
     """Return the first duplicate active COM port assignment, if any."""
+    translator = translator or (lambda key, **values: i18n.translate(i18n.DEFAULT_LANGUAGE, key, **values))
     assignments = (
-        ("Měřící brána", normalize_usb_port_choice(gate_port)),
-        ("LED displej ID-1", normalize_usb_port_choice(display_port_a)),
-        ("LED displej ID-2", normalize_usb_port_choice(display_port_b)),
-        ("Maticový displej ID-3", normalize_usb_port_choice(matrix_port_a)),
-        ("Maticový displej ID-4", normalize_usb_port_choice(matrix_port_b)),
+        (translator('usb.gate'), normalize_usb_port_choice(gate_port)),
+        (translator('usb.seven_segment_panel', display_id=1), normalize_usb_port_choice(display_port_a)),
+        (translator('usb.seven_segment_panel', display_id=2), normalize_usb_port_choice(display_port_b)),
+        (translator('usb.matrix_panel', display_id=3), normalize_usb_port_choice(matrix_port_a)),
+        (translator('usb.matrix_panel', display_id=4), normalize_usb_port_choice(matrix_port_b)),
     )
     used = {}
     for device_name, port in assignments:
@@ -811,9 +808,10 @@ class Match:
         self.b = b if b else Slot()
 
 class Bracket:
-    def __init__(self, team_list, pre_round_list, use_pre_round=False):
+    def __init__(self, team_list, pre_round_list, use_pre_round=False, language=None):
         """team_list: list of initial team names (may be empty strings)"""
         self.use_pre_round = use_pre_round
+        self.language = i18n.normalize_language(language)
         self.team_count = max(0, int(len(team_list)))
         self.pre_count = max(0, int(len(pre_round_list)))
         self.rounds = []  # list of lists of Match
@@ -826,7 +824,7 @@ class Bracket:
 
     def _build_pre(self, pre_round_list):
         self.pre_rounds = []
-        self.pre_titles = ["Předkolo"]
+        self.pre_titles = [module_t('bracket.pre_round_default', self.language)]
         first_round_match_count = math.ceil(len(pre_round_list) / 2)
         matches = []
         for i in range(first_round_match_count):
@@ -850,7 +848,7 @@ class Bracket:
             b = Slot(teams[b_idx]) if b_idx < len(teams) else Slot("")
             matches0.append(Match(a, b))
         self.rounds.append(matches0)
-        self.titles.append("Kolo 1")
+        self.titles.append(module_t('bracket.round', self.language, number=1))
 
         # build subsequent rounds until 1 match
         prev_matches = matches0
@@ -861,16 +859,16 @@ class Bracket:
             self.rounds.append(next_matches)
             # default title
             if next_count == 1:
-                self.titles.append("Finále")
+                self.titles.append(module_t('bracket.final', self.language))
             else:
-                self.titles.append(f"Kolo {r+1}")
+                self.titles.append(module_t('bracket.round', self.language, number=r + 1))
             prev_matches = next_matches
             r += 1
         # --- Winner ---
         # last real round = final → add a round with one slot
         winner_match = Match(Slot(""), Slot(""))
         self.rounds.append([winner_match])
-        self.titles.append("Vítěz")            
+        self.titles.append(module_t('bracket.winner', self.language))
 
     def rounds_count(self):
         return len(self.rounds)
@@ -891,7 +889,7 @@ class PlayoffApp:
         root.title(self.t('app.title'))
         self.debug_events = deque(maxlen=800)
         self.debug_lock = threading.Lock()
-        self.record_debug_event(f"Aplikace spuštěna, verze {APP_current}.")
+        self.record_debug_event(self.t('debug.app_started', version=APP_current))
 
         # state
         self.bracket = None
@@ -918,16 +916,16 @@ class PlayoffApp:
         self.laps_countdown_blink_after_id = None
         self.laps_countdown_blink_state = False
         self.team_names = []          # Team naming database
-        self.team_table_title = TEAM_TABLE_DEFAULT_TITLE
-        self.team_table_headers = list(TEAM_TABLE_DEFAULT_HEADERS)
-        self.laps_headers = normalize_laps_headers(None)
+        self.team_table_title = team_table_default_title(self.language)
+        self.team_table_headers = list(team_table_default_headers(self.language))
+        self.laps_headers = normalize_laps_headers(None, self.language)
         self.pre_round_enabled = True
         self.robo_import_endpoint = ROBO_IMPORT_DEFAULT_ENDPOINT
         self.robo_import_api_key = ""
         self.robo_import_rules = robo_import_default_rules()
         self.robo_import_links = {}
         self.third_place_enabled = True
-        self.third_place_title = "3. místo"
+        self.third_place_title = self.t('bracket.third_place')
         self.lap_timer_enabled = True
         self.lap_timer_var = tk.BooleanVar(value=self.lap_timer_enabled)
         self.lap_time_a = 0   # ms
@@ -1029,7 +1027,7 @@ class PlayoffApp:
         # Top toolbar: left settings (calls existing menu), right Start button and status label
         toolbar = tk.Frame(root)
         toolbar.pack(side='top', fill='x', padx=4, pady=4)
-        ver_txt = f"app verze: {APP_current} ({APP_date})"
+        ver_txt = self.t('app.version', version=APP_current, date=APP_date)
 
         # --- Settings icon (gear wheel) ---
         try:
@@ -1204,7 +1202,7 @@ class PlayoffApp:
             self.update_view_mode_buttons()
 
         except Exception as e:
-            self._log("Nelze načíst settings ikonu:", e)
+            self._log(self.t('debug.settings_icon_error'), e)
             self.settings_btn = tk.Menubutton(toolbar, text="⚙", relief=tk.RAISED)
             self.settings_menu = tk.Menu(self.settings_btn, tearoff=0)
             self.settings_btn.config(menu=self.settings_menu)
@@ -1438,7 +1436,7 @@ class PlayoffApp:
         self.settings_menu.add_cascade(label=self.t('menu.refresh_rate'), menu=led_refresh_menu)
         for interval in LED_REFRESH_OPTIONS:
             led_refresh_menu.add_radiobutton(
-                label=f"{interval:.1f} s",
+                label=self.t('common.seconds_short', value=f"{interval:.1f}"),
                 variable=self.live_led_refresh_var,
                 value=f"{interval:.1f}",
                 command=self.on_set_live_led_refresh
@@ -1736,7 +1734,7 @@ class PlayoffApp:
         try:
             window.iconbitmap(icon_path)
         except Exception as exc:
-            self._log(f"Ikonu okna se nepodařilo nastavit: {exc}")
+            self._log(self.t('debug.window_icon_error', error=exc))
 
     def build_settings_menu_icons(self):
         """Create small retained Tk images for the most frequently used settings actions."""
@@ -1936,26 +1934,27 @@ class PlayoffApp:
         def clear_log():
             with self.debug_lock:
                 self.debug_events.clear()
-            self.record_debug_event("Historie debug událostí byla vymazána ručně.")
+            self.record_debug_event(self.t('debug.history_cleared'))
 
         def probe_usb():
             if not self.usb:
-                self.record_debug_event("USB test nelze spustit: USB modul není dostupný.")
+                self.record_debug_event(self.t('debug.test_unavailable'))
                 return
 
             def worker():
-                self.record_debug_event("Začíná diagnostický PING panelů ID-1 až ID-4.")
+                self.record_debug_event(self.t('debug.ping_started'))
                 for display_id in self.configured_display_ids():
                     success, detail = self.usb.probe_display(display_id)
-                    self.record_debug_event(f"ID-{display_id} PING: {'PONG' if success else 'CHYBA'} – {detail}")
+                    result = self.t('debug.ping_ok') if success else self.t('debug.ping_error')
+                    self.record_debug_event(self.t('debug.panel_ping', display_id=display_id, result=result, detail=detail))
                 if self.usb.handler.is_open():
                     try:
                         self.usb.handler.send(b"ping\n")
-                        self.record_debug_event("GATE PING odeslán; odpověď pong je v historii, pokud je v bráně nahrán firmware s podporou PING.")
+                        self.record_debug_event(self.t('debug.gate_ping_sent'))
                     except Exception as error:
-                        self.record_debug_event(f"GATE PING chyba: {error}")
+                        self.record_debug_event(self.t('debug.gate_ping_error', error=error))
                 else:
-                    self.record_debug_event("GATE PING přeskočen: brána není otevřená.")
+                    self.record_debug_event(self.t('debug.gate_ping_closed'))
 
             threading.Thread(target=worker, daemon=True).start()
 
@@ -1976,12 +1975,12 @@ class PlayoffApp:
                 gate = snapshot["gate"]
                 panel_parts = []
                 for display_id, panel in snapshot["panels"].items():
-                    state = "otevřen" if panel["open"] else "zavřen"
-                    detail = panel["error"] or "bez chyby"
-                    panel_parts.append(f"ID-{display_id}: {panel['port'] or 'nepoužívá se'} / {state} / {detail}")
+                    state = self.t('debug.open') if panel["open"] else self.t('debug.closed')
+                    detail = panel["error"] or self.t('debug.no_error')
+                    panel_parts.append(self.t('debug.panel_summary', display_id=display_id, port=panel['port'] or self.t('debug.not_used'), state=state, detail=detail))
                 summary_var.set(
-                    f"Aktualizováno: {snapshot['at']}\n"
-                    f"GATE: {gate['port'] or 'nepoužívá se'} / {gate['baud']} Bd / {'otevřen' if gate['open'] else 'zavřen'} / čtení: {'běží' if gate['reader'] else 'stojí'}\n"
+                    self.t('debug.updated', time=snapshot['at']) + "\n"
+                    + self.t('debug.gate_summary', port=gate['port'] or self.t('debug.not_used'), baud=gate['baud'], state=self.t('debug.open') if gate['open'] else self.t('debug.closed'), reader=self.t('debug.running') if gate['reader'] else self.t('debug.stopped')) + "\n"
                     + "\n".join(panel_parts)
                 )
                 port_lines = [
@@ -2225,7 +2224,7 @@ class PlayoffApp:
                 if title == self.t('robo.pre_round'):
                     label = self.t('robo.rank_team', rank=plan['rules']['pre_round'][index - 1], team=value)
                 else:
-                    rule_label = robo_import_rule_label(plan['rules']['round_1'][index - 1])
+                    rule_label = robo_import_rule_label(plan['rules']['round_1'][index - 1], self.t)
                     label = self.t('robo.rule_team', rule=rule_label, team=value) if value else self.t('robo.rule_empty', rule=rule_label)
                 tk.Label(frame, text=f'{index:>2}. {label}', anchor='w').pack(fill='x', padx=10, pady=1)
 
@@ -2351,7 +2350,7 @@ class PlayoffApp:
         elif manual:
             messagebox.showinfo(self.t('update.title'), self.t('update.current'))
         else:
-            self._log("UPDATE CHECK: aplikace je aktuální.")
+            self._log(self.t('debug.update_current'))
 
     def ask_update_confirmation(self, latest, notes):
         """Show the release notes before the user starts the installer download."""
@@ -2394,7 +2393,7 @@ class PlayoffApp:
         if self.lock_edit:
             return
 
-        current = self.bracket.pre_titles[0] if self.bracket.pre_titles else "Předkolo"
+        current = self.bracket.pre_titles[0] if self.bracket.pre_titles else self.t('bracket.pre_round_default')
 
         dlg = tk.Toplevel(self.root)
         self.set_playoff_icon(dlg)
@@ -2666,7 +2665,7 @@ class PlayoffApp:
         team_id = int(getattr(self, "laps_active_team_a", 1)) + (1 if lane == "b" else 0)
         record = self.team_record_by_id(team_id)
         participant = str((record or {}).get("participant", "") or "").strip()
-        return f"Tým {team_id}: {participant}" if participant else f"Tým: {team_id}"
+        return self.t('panel.team_with_participant', team_id=team_id, participant=participant) if participant else self.t('panel.team_number', team_id=team_id)
 
     def panel_countdown_text(self):
         if getattr(self, "laps_countdown_running", False):
@@ -2706,7 +2705,7 @@ class PlayoffApp:
             team_id = int(getattr(self, "laps_active_team_a", 1)) + (1 if lane == "b" else 0)
             record = self.team_record_by_id(team_id)
             participant = str((record or {}).get("participant", "") or "").strip()
-            return f"FIX:Tým {team_id}: |{participant}"
+            return f"FIX:{self.t('panel.fixed_team_prefix', team_id=team_id)}|{participant}"
         command = "SCR" if display_id in (3, 4) and content in ("team_a", "team_b") else "TXT"
         return f"{command}:{self.panel_text(display_id)}"
 
@@ -2785,7 +2784,7 @@ class PlayoffApp:
         try:
             sender = getattr(self.usb, "send_display", None)
             if not callable(sender):
-                raise RuntimeError("USB modul neumí přímé odeslání panelu.")
+                raise RuntimeError(self.t('usb.direct_send_unsupported'))
             success = bool(sender(display_id, commands[0]))
             if success:
                 # After USB reconnect the Arduino can still be completing its boot.
@@ -2954,7 +2953,7 @@ class PlayoffApp:
         if getattr(self, "gate_resync_after_current", False):
             self.gate_resync_after_current = False
             self.gate_sync_state = "disconnected"
-            report(f"Dokončuji změnu režimu {self.view_mode.upper()}…", "#f57c00")
+            report(self.t('status.finishing_mode', mode=self.view_mode.upper()), "#f57c00")
             self.schedule_gate_resync()
             return
         if success and not getattr(self, "race_active", False):
@@ -2977,9 +2976,8 @@ class PlayoffApp:
             return
 
         if not messagebox.askyesno(
-            "Změna režimu",
-            f"Opravdu přepnout do režimu "
-            f"{new_mode.upper()} ?"
+            self.t('mode.change_title'),
+            self.t('mode.change_confirmation', mode=new_mode.upper())
         ):
             self.view_mode_var.set(self.view_mode)
             return
@@ -2999,9 +2997,8 @@ class PlayoffApp:
             return
 
         if not messagebox.askyesno(
-            "Změna režimu",
-            f"Opravdu přepnout do režimu "
-            f"{new_mode.upper()} ?"
+            self.t('mode.change_title'),
+            self.t('mode.change_confirmation', mode=new_mode.upper())
         ):
             return
 
@@ -3039,7 +3036,7 @@ class PlayoffApp:
             self.gate_resync_after_current = True
             return
         if not self.schedule_gate_resync():
-            self._log("MODE SYNC: bránu se nepodařilo zařadit do synchronizace.")
+            self._log(self.t('debug.gate_sync_queue_failed'))
 
     def update_view_mode_buttons(self):
         if self.view_mode == "playoff":
@@ -3421,7 +3418,7 @@ class PlayoffApp:
         except Exception as e:
 
             self.play_sound("start_error")
-            self.status_var.set(f'Chyba: {e}')
+            self.status_var.set(self.t('status.error', error=e))
             self.status_label.config(fg='red')
 
             self.timer_running = False
@@ -3742,421 +3739,6 @@ class PlayoffApp:
         must target ``open_usb_dialog``.
         """
         return self.open_usb_dialog()
-
-        dlg = tk.Toplevel(self.root)
-        self.set_playoff_icon(dlg)
-        dlg.title("USB spojení")
-        dlg.transient(self.root)
-        dlg.grab_set()
-        w = 860; h = 650
-        x = (dlg.winfo_screenwidth()-w)//2; y = (dlg.winfo_screenheight()-h)//2
-        dlg.geometry(f"{w}x{h}+{x}+{y}")
-
-        content_frame = tk.Frame(dlg)
-        content_frame.pack(fill="both", expand=True)
-        settings_panel = tk.Frame(content_frame, width=520)
-        settings_panel.pack(side="left", fill="both", expand=True)
-        detected_panel = tk.LabelFrame(
-            content_frame,
-            text="Nalezená zařízení",
-            padx=12,
-            pady=10,
-            width=310,
-        )
-        detected_panel.pack(side="right", fill="y", padx=(0, 12), pady=12)
-        detected_panel.pack_propagate(False)
-        detected_rows = tk.Frame(detected_panel)
-        detected_rows.pack(fill="x")
-        tk.Label(
-            detected_panel,
-            text="Oba Nano panely jsou stejné. ID-1 a ID-2 určuje pouze přiřazení vlevo.",
-            justify="left",
-            wraplength=275,
-            fg="#555555",
-        ).pack(side="bottom", fill="x", pady=(12, 0))
-
-        # --- PORTS LIST ---
-        if self.usb:
-            ports = self.usb.list_ports()
-        else:
-            ports = []
-
-        def selected_ports():
-            return (
-                normalize_usb_port_choice(port_var.get()),
-                normalize_usb_port_choice(display_port_a_var.get()),
-                normalize_usb_port_choice(display_port_b_var.get()),
-            )
-
-        def validate_port_assignments():
-            gate_port, display_a_port, display_b_port = selected_ports()
-            conflict = find_usb_port_conflict(
-                gate_port,
-                display_a_port,
-                display_b_port,
-            )
-            if conflict:
-                port, first_device, second_device = conflict
-                messagebox.showerror(
-                    "Port je již použitý",
-                    f"Port {port} je zvolený pro zařízení „{first_device}“ i „{second_device}“.\n\n"
-                    "Každé připojené zařízení musí mít vlastní COM port. U nepoužívaného zařízení zvolte „Nepoužívat“.",
-                    parent=dlg,
-                )
-                return None
-            return gate_port, display_a_port, display_b_port
-
-        def selected_display_baud(id):
-            value = baud_var_A.get() if id == 1 else baud_var_B.get()
-            try:
-                return int(value)
-            except (TypeError, ValueError):
-                messagebox.showerror(
-                    "Neplatná rychlost",
-                    f"Rychlost LED displeje ID-{id} musí být celé číslo.",
-                    parent=dlg,
-                )
-                return None
-
-        def test_display(id=0):
-            try:
-                if not self.usb:
-                    raise RuntimeError("USB modul není dostupný.")
-
-                ports_for_devices = validate_port_assignments()
-                if ports_for_devices is None:
-                    return
-
-                display_ports = {1: ports_for_devices[1], 2: ports_for_devices[2]}
-                ids = (1, 2) if id == 0 else (id,)
-                for display_id in ids:
-                    port = display_ports[display_id]
-                    if not port:
-                        if id != 0:
-                            messagebox.showwarning(
-                                "Displej není používán",
-                                f"Pro LED displej ID-{display_id} je zvoleno „Nepoužívat“.",
-                                parent=dlg,
-                            )
-                        continue
-                    baud = selected_display_baud(display_id)
-                    if baud is None:
-                        return
-                    command = "CLS" if id == 0 else f"TXT:ID-{display_id}"
-                    if not self.usb.send_display_to_port(display_id, command, port, baud):
-                        detail = self.usb.display_error(display_id)
-                        raise RuntimeError(
-                            f"LED displej ID-{display_id} se nepodařilo otevřít na portu {port}."
-                            + (f"\n\n{detail}" if detail else "")
-                        )
-
-            except Exception as e:
-                self._log(f"Display error {e}")
-                messagebox.showerror("Displej chyba", str(e), parent=dlg)
-
-        # --- GATE A/B device ---
-        tk.Label(settings_panel, text="Měřící brána", font=("Arial",10,"bold")).pack(anchor='w', padx=10, pady=(12,0))
-        port_var = tk.StringVar(value=self.usb_port)
-        combo = ttk.Combobox(
-            settings_panel,
-            textvariable=port_var,
-            values=[USB_PORT_DISABLED_LABEL, *ports],
-            state="readonly",
-            width=20
-        )
-        combo.pack(padx=10, pady=4)
-
-        frame = tk.Frame(settings_panel)
-        frame.pack(fill='x', padx=10)
-
-        # --- Preselect current port if available ---
-        if self.usb_port in ports:
-            port_var.set(self.usb_port)
-        else:
-            port_var.set(USB_PORT_DISABLED_LABEL)
-
-        # --- REFRESH BUTTON ---
-        def refresh_ports():
-            new = self.usb.list_ports() if self.usb else []
-
-            choices = [USB_PORT_DISABLED_LABEL, *new]
-            combo["values"] = choices
-            display_combo_a["values"] = choices
-            display_combo_b["values"] = choices
-
-            for variable in (port_var, display_port_a_var, display_port_b_var):
-                if normalize_usb_port_choice(variable.get()) not in new:
-                    variable.set(USB_PORT_DISABLED_LABEL)
-            update_detected_devices()
-
-        tk.Button(frame, text='Obnovit', command=refresh_ports).pack(side='right', padx=6)
-
-        # --- BAUD ---
-        tk.Label(settings_panel, text="Baud (rychlost) — výchozí 115200:").pack(anchor='w', padx=10, pady=(8,0))
-        baud_var = tk.StringVar(value=str(self.usb_baud))
-        tk.Entry(settings_panel, textvariable=baud_var, width=10).pack(padx=10, pady=4)
-
-        # --- TIMEOUT ---
-        tk.Label(settings_panel, text="Timeout (s) — výchozí 10.0:").pack(anchor='w', padx=10, pady=(8,0))
-        to_var = tk.StringVar(value=str(self.usb_timeout))
-        tk.Entry(settings_panel, textvariable=to_var, width=10).pack(padx=10, pady=4)
-
-        # --- LED PANEL A ---
-        ttk.Separator(settings_panel, orient="horizontal").pack(fill="x", padx=10, pady=8)
-        tk.Label(settings_panel, text="LED displej ID-1",font=("Arial",10,"bold")).pack(anchor='w', padx=10, pady=(12,0))
-        display_port_a_var = tk.StringVar(value=usb_port_choice(self.display_port_a))
-        display_combo_a = ttk.Combobox(
-            settings_panel,
-            textvariable=display_port_a_var,
-            values=[USB_PORT_DISABLED_LABEL, *ports],
-            state="readonly",
-            width=20
-        )
-        display_combo_a.pack(padx=10, pady=4)
-
-        # --- BAUD LED A ---
-        tk.Label(settings_panel, text="Baud (rychlost) — výchozí 115200:").pack(anchor='w', padx=10, pady=(8,0))
-        baud_var_A = tk.StringVar(
-            value=str(self.display_baud_a)
-        )
-
-        tk.Entry(
-            settings_panel,
-            textvariable=baud_var_A,
-            width=10
-        ).pack(padx=10, pady=4)
-
-        # --- LED PANEL B ---
-        ttk.Separator(settings_panel, orient="horizontal").pack(fill="x", padx=10, pady=8)
-        tk.Label(settings_panel, text="LED displej ID-2",font=("Arial",10,"bold")).pack(anchor='w', padx=10, pady=(12,0))
-        display_port_b_var = tk.StringVar(value=usb_port_choice(self.display_port_b))
-        display_combo_b = ttk.Combobox(
-            settings_panel,
-            textvariable=display_port_b_var,
-            values=[USB_PORT_DISABLED_LABEL, *ports],
-            state="readonly",
-            width=20
-        )
-        display_combo_b.pack(padx=10, pady=4)
-
-        # --- BAUD LED B ---
-        tk.Label(settings_panel, text="Baud (rychlost) — výchozí 115200:").pack(anchor='w', padx=10, pady=(8,0))
-        baud_var_B = tk.StringVar(
-            value=str(self.display_baud_b)
-        )
-
-        tk.Entry(
-            settings_panel,
-            textvariable=baud_var_B,
-            width=10
-        ).pack(padx=10, pady=4)        
-
-        def update_detected_devices():
-            for child in detected_rows.winfo_children():
-                child.destroy()
-
-            details = self.usb.list_port_details() if self.usb else []
-            gate_port, display_a_port, display_b_port = selected_ports()
-            detected = classify_usb_devices(
-                details,
-                gate_port,
-                display_a_port,
-                display_b_port,
-            )
-
-            def add_row(text, color="#222222"):
-                tk.Label(
-                    detected_rows,
-                    text=text,
-                    justify="left",
-                    anchor="w",
-                    fg=color,
-                    wraplength=275,
-                ).pack(fill="x", pady=3)
-
-            configured_gate = detected["gate"]
-            if configured_gate["port"]:
-                status = "nalezeno" if configured_gate["found"] else "nenalezeno"
-                color = "#147a24" if configured_gate["found"] else "#b00020"
-                add_row(f"Brána: {configured_gate['port']} ({status})", color)
-            else:
-                for port in detected["detected_gates"]:
-                    add_row(f"Brána: {port} (Arduino Mega)", "#147a24")
-
-            for port in detected["detected_displays"]:
-                add_row(f"LED displej: {port}", "#147a24")
-
-            configured_display_ports = {
-                detected["display_a"]["port"],
-                detected["display_b"]["port"],
-            }
-            for key in ("display_a", "display_b"):
-                item = detected[key]
-                if item["port"] and not item["found"]:
-                    add_row(f"LED displej: {item['port']} (nenalezeno)", "#b00020")
-
-            for item in detected["unassigned"]:
-                port = str(item.get("device") or "")
-                description = str(item.get("description") or "Sériové zařízení")
-                if port in configured_display_ports:
-                    continue
-                add_row(f"Neurčeno: {port}\n{description}", "#555555")
-
-            if not detected_rows.winfo_children():
-                add_row("Nebylo nalezeno žádné sériové zařízení.", "#777777")
-
-        for port_combo in (combo, display_combo_a, display_combo_b):
-            port_combo.bind(
-                "<<ComboboxSelected>>",
-                lambda _event: update_detected_devices(),
-            )
-        update_detected_devices()
-
-        ttk.Separator(settings_panel, orient="horizontal").pack(fill="x", padx=10, pady=8)
-
-        # --- TEST BUTTONS ---
-        test_frame = tk.Frame(settings_panel)
-        test_frame.pack(pady=10)
-
-        tk.Button(
-            test_frame,
-            text="TEST ID-1",
-            width=12,
-            command=lambda: test_display(1)
-        ).pack(side="left", padx=5)
-
-        tk.Button(
-            test_frame,
-            text="TEST ID-2",
-            width=12,
-            command=lambda: test_display(2)
-        ).pack(side="left", padx=5) 
-
-        tk.Button(
-            test_frame,
-            text="SMAZAT",
-            width=12,
-            command=lambda: test_display(0)
-        ).pack(side="left", padx=5)                      
-
-        ttk.Separator(settings_panel, orient="horizontal").pack(fill="x", padx=10, pady=8)
-        # --- OK HANDLER ---
-        def on_ok():
-            ports_for_devices = validate_port_assignments()
-            if ports_for_devices is None:
-                return
-
-            self.usb_port, self.display_port_a, self.display_port_b = ports_for_devices
-            self.update_display_status(1, bool(self.display_port_a))
-            self.update_display_status(2, bool(self.display_port_b))            
-
-            try:
-                self.usb_baud = int(baud_var.get())
-            except:
-                self.usb_baud = DEFAULT_USB_BAUD
-
-            try:
-                self.display_baud_a = int(baud_var_A.get())
-            except:
-                self.display_baud_a = DEFAULT_USB_DISPLAY_A_BAUD
-
-            try:
-                self.display_baud_b = int(baud_var_B.get())
-            except:
-                self.display_baud_b = DEFAULT_USB_DISPLAY_B_BAUD                               
-
-            try:
-                self.usb_timeout = float(to_var.get())
-            except:
-                self.usb_timeout = DEFAULT_USB_TIMEOUT
-
-            # save settings
-            try:
-                spath = os.path.join(os.path.expanduser('~'), '.playoff_settings.json')
-                data = {}
-                if os.path.exists(spath):
-                    try:
-                        with open(spath, 'r', encoding='utf-8') as f:
-                            data = json.load(f)
-                    except:
-                        data = {}
-
-                data['usb_port'] = self.usb_port
-                data['usb_baud'] = self.usb_baud
-                data['usb_timeout'] = self.usb_timeout
-                data['display_port_a'] = self.display_port_a
-                data['display_port_b'] = self.display_port_b
-                data['display_baud_a'] = self.display_baud_a
-                data['display_baud_b'] = self.display_baud_b
-                data['view_mode'] = self.view_mode
-
-                with open(spath, 'w', encoding='utf-8') as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-            except:
-                pass
-
-            # validate port
-            try:
-                if self.usb:
-                    self.usb.validate_and_set(self.usb_port, self.usb_baud, self.usb_timeout)
-                    self.gate_sync_state = "disconnected"
-                    self.schedule_gate_resync()
-            except Exception as e:
-                messagebox.showwarning("USB", f"Port nastaven, ale spojení selhalo:\n{e}")
-                self.finish_gate_resync(False)
-
-            try:
-                display_results = self.usb.connect_displays()
-                display_ports = {
-                    1: self.display_port_a,
-                    2: self.display_port_b,
-                    3: self.matrix_port_a,
-                    4: self.matrix_port_b,
-                }
-                failures = []
-                for display_id, port in display_ports.items():
-                    if port and not display_results[display_id]:
-                        detail = self.usb.display_error(display_id)
-                        failures.append(
-                            f"Panel ID-{display_id} ({port})"
-                            + (f": {detail}" if detail else "")
-                        )
-
-                if failures:
-                    messagebox.showerror(
-                        "Displej se nepodařilo připojit",
-                        "Nastavení bylo uloženo, ale připojení selhalo:\n\n"
-                        + "\n".join(failures)
-                        + "\n\nZkontrolujte, zda port nepoužívá jiné zařízení nebo jiná spuštěná aplikace.",
-                        parent=dlg,
-                    )
-                    return
-
-                self.schedule_configured_panel_resync()
-            except Exception as e:
-                messagebox.showerror(
-                    "Displej chyba",
-                    f"Nastavení bylo uloženo, ale displeje se nepodařilo připojit:\n\n{e}",
-                    parent=dlg,
-                )
-                return
-
-            dlg.destroy()
-
-        def on_cancel():
-            dlg.destroy()
-
-        # --- BUTTONS ---
-        btnf = tk.Frame(settings_panel)
-        btnf.pack(pady=8)
-        tk.Button(btnf, text='OK', width=10, command=on_ok).pack(side='left', padx=6)
-        tk.Button(btnf, text='Zrušit', width=10, command=on_cancel).pack(side='left', padx=6)
-
-        dlg.bind('<Return>', lambda e: on_ok())
-        dlg.bind('<Escape>', lambda e: on_cancel())
-        self.root.wait_window(dlg)
-
-
     def open_usb_dialog(self):
         """Configure the gate plus two seven-segment and two matrix panels."""
         dlg = tk.Toplevel(self.root)
@@ -4243,12 +3825,12 @@ class PlayoffApp:
             timeout_name = {1: "display_timeout_a", 2: "display_timeout_b", 3: "matrix_timeout_a", 4: "matrix_timeout_b"}[display_id]
             panel_timeout_vars[display_id] = tk.StringVar(value=str(getattr(self, timeout_name)))
             scroll_speed_vars[display_id] = tk.StringVar(value=str(self.panel_scroll_speed(display_id)))
-            content_labels_by_key = {key: self.t(f'panel.{key}') for key in PANEL_CONTENT_LABELS}
+            content_labels_by_key = {key: self.t(f'panel.{key}') for key in PANEL_CONTENT_KEYS}
             playoff_content_vars[display_id] = tk.StringVar(value=content_labels_by_key[self.panel_content(display_id, "playoff")])
             laps_content_vars[display_id] = tk.StringVar(value=content_labels_by_key[self.panel_content(display_id, "laps")])
             content_labels = list(content_labels_by_key.values())
             if display_id in (1, 2):
-                content_labels = [content_labels_by_key[key] for key in PANEL_CONTENT_LABELS if key not in PANEL_COMBINED_CONTENTS]
+                content_labels = [content_labels_by_key[key] for key in PANEL_CONTENT_KEYS if key not in PANEL_COMBINED_CONTENTS]
             tk.Label(panels_box, text=title).grid(row=row, column=0, padx=4, pady=4, sticky="w")
             combo = ttk.Combobox(panels_box, textvariable=port_vars[display_id], values=choices, state="readonly", width=18)
             combo.grid(row=row, column=1, padx=4, pady=4, sticky="w")
@@ -4292,7 +3874,7 @@ class PlayoffApp:
 
         def validate_ports():
             assigned = selected_ports()
-            conflict = find_usb_port_conflict(*assigned)
+            conflict = find_usb_port_conflict(*assigned, translator=self.t)
             if conflict:
                 port, first, second = conflict
                 messagebox.showerror(self.t('usb.port_conflict_title'), self.t('usb.port_conflict_message', port=port, first=first, second=second), parent=dlg)
@@ -4312,11 +3894,11 @@ class PlayoffApp:
                 messagebox.showwarning(self.t('usb.gate_not_used_title'), self.t('usb.gate_not_used_message'), parent=dlg)
                 return
             if not self.usb:
-                messagebox.showerror('USB', self.t('status.usb_missing'), parent=dlg)
+                messagebox.showerror(self.t('usb.short_title'), self.t('status.usb_missing'), parent=dlg)
                 return
             self.usb.reset_gate()
             self.gate_sync_state = "disconnected"
-            self.record_debug_event("GATE: ruční reset z USB nastavení.")
+            self.record_debug_event(self.t('debug.gate_manual_reset'))
             self.schedule_gate_resync()
 
         test_buttons = {}
@@ -4346,7 +3928,7 @@ class PlayoffApp:
                     success = bool(self.usb and self.usb.send_display_to_port(
                         display_id, f"TXT:ID-{display_id}", port, baud, timeout
                     ))
-                    detail = self.usb.display_error(display_id) if self.usb else "USB modul není dostupný."
+                    detail = self.usb.display_error(display_id) if self.usb else self.t('debug.usb_missing')
                 except Exception as exc:
                     success = False
                     detail = str(exc)
@@ -4360,7 +3942,7 @@ class PlayoffApp:
                     if success:
                         self.status_var.set(self.t('usb.panel_test_ok', display_id=display_id))
                         self.status_label.config(fg="#2e7d32")
-                        self.record_debug_event(f"ID-{display_id}: TEST úspěšný.")
+                        self.record_debug_event(self.t('debug.panel_test_ok', display_id=display_id))
                     else:
                         messagebox.showerror(
                             self.t('usb.panel_connect_failed_title'),
@@ -4369,7 +3951,7 @@ class PlayoffApp:
                         )
                         self.status_var.set(self.t('usb.panel_test_failed', display_id=display_id))
                         self.status_label.config(fg="#c62828")
-                        self.record_debug_event(f"ID-{display_id}: TEST selhal: {detail or 'bez podrobností'}")
+                        self.record_debug_event(self.t('debug.panel_test_failed', display_id=display_id, detail=detail or self.t('debug.no_details')))
 
                 try:
                     self.root.after(0, finish)
@@ -4395,7 +3977,7 @@ class PlayoffApp:
             self.usb.reset_display(display_id)
             self.panel_sync_state[display_id] = "disconnected"
             self.panel_retry_after[display_id] = 0.0
-            self.record_debug_event(f"ID-{display_id}: ruční reset z USB nastavení.")
+            self.record_debug_event(self.t('debug.panel_manual_reset', display_id=display_id))
             self.schedule_panel_resync(display_id)
 
         test_box = tk.Frame(outer)
@@ -4484,7 +4066,7 @@ class PlayoffApp:
             pre_round_list = [""] * int(max(0, n))
         else:
             pre_round_list = []   
-        self.bracket = Bracket(team_list, pre_round_list=pre_round_list, use_pre_round=use_pre_round)
+        self.bracket = Bracket(team_list, pre_round_list=pre_round_list, use_pre_round=use_pre_round, language=self.language)
         # resolve automatic BYE if requested
         if self.odd_behavior == 'auto':
             self._auto_resolve_byes()
@@ -4494,7 +4076,7 @@ class PlayoffApp:
         try:
             n = int(self.team_var.get())
             if n < 1:
-                raise ValueError('Musí být alespoň 1 tým')
+                raise ValueError(self.t('setup.min_team_count'))
             self.generate_bracket_with_empty(n)
         except Exception:
             messagebox.showerror(self.t('common.error'), self.t('setup.invalid_team_count'))
@@ -4576,7 +4158,7 @@ class PlayoffApp:
         usb = ttk.Frame(tabs, padding=8)
         library = ttk.Frame(tabs, padding=8)
         tabs.add(general, text=self.t('sounds.events'))
-        tabs.add(usb, text="USB")
+        tabs.add(usb, text=self.t('usb.short_title'))
         tabs.add(library, text=self.t('sounds.library'))
         selections = {}
         labels = {}
@@ -4870,9 +4452,10 @@ class PlayoffApp:
         self.timer_start_mode = data.get('timer_start_mode', 'start')
         self.timer_start_mode_var.set(self.timer_start_mode)
         self.team_names = normalize_team_records(data.get('team_names', []))
-        self.team_table_title = str(data.get('team_table_title', TEAM_TABLE_DEFAULT_TITLE) or TEAM_TABLE_DEFAULT_TITLE)
-        self.team_table_headers = normalize_team_table_headers(data.get('team_table_headers'))
-        self.laps_headers = normalize_laps_headers(data.get('laps_headers'))
+        default_table_title = team_table_default_title(self.language)
+        self.team_table_title = str(data.get('team_table_title', default_table_title) or default_table_title)
+        self.team_table_headers = normalize_team_table_headers(data.get('team_table_headers'), self.language)
+        self.laps_headers = normalize_laps_headers(data.get('laps_headers'), self.language)
         self.pre_round_enabled = data.get('pre_round_enabled', True)
         self.pre_round_var.set(self.pre_round_enabled)
         self.robo_import_endpoint = str(
@@ -4886,7 +4469,7 @@ class PlayoffApp:
         self.third_place_enabled = data.get('third_place_enabled', False)
         self.third_place_var.set(self.third_place_enabled)
         self.third_place = data.get('third_place', {"a": "", "b": "", "winner": ""})
-        self.third_place_title = data.get('third_place_title', "3. místo")
+        self.third_place_title = data.get('third_place_title', self.t('bracket.third_place'))
         self.lap_timer_enabled = data.get('lap_timer_enabled', False)
         self.lap_timer_var.set(self.lap_timer_enabled)
         self.live_led_enabled = bool(data.get('live_led_enabled', False))
@@ -4956,7 +4539,7 @@ class PlayoffApp:
             if not self.bracket.pre_rounds:
                 self.bracket._build_pre([""] * n)
 
-            self.bracket.pre_titles = pre_titles if pre_titles else ["Předkolo"]
+            self.bracket.pre_titles = pre_titles if pre_titles else [self.t('bracket.pre_round_default')]
 
             for m_idx, mdata in enumerate(pre_rounds[0]):
                 if m_idx < len(self.bracket.pre_rounds[0]):
@@ -5153,7 +4736,7 @@ class PlayoffApp:
             text=self.t('promo.display_mode_label'),
             font=("Arial", 10, "bold"),
         ).pack(anchor="w", padx=18, pady=(2, 4))
-        mode_by_label = {self.t(f'promo.mode.{mode}'): mode for mode in PROMO_MODE_LABELS}
+        mode_by_label = {self.t(f'promo.mode.{mode}'): mode for mode in PROMO_MODES}
         mode_var = tk.StringVar(value=self.t(f'promo.mode.{self.promo_mode}'))
         mode_combo = ttk.Combobox(
             dlg,
@@ -5322,7 +4905,7 @@ class PlayoffApp:
                 self.promo_scroll_ms,
                 self.promo_rotation_tick,
             )
-        self.status_var.set("PROMO: " + self.promo_text)
+        self.status_var.set(self.t('promo.status', text=self.promo_text))
         self.status_label.config(fg="#d26900")
         self.update_promo_button_state()
         return True
@@ -5500,10 +5083,7 @@ class PlayoffApp:
         maximum = self.time_to_seconds(self.timer_value)
         if maximum <= 0:
             self.stop_laps_countdown(reset=True)
-            messagebox.showerror(
-                'Chyba',
-                'Pro opakovaný odpočet nastav čas větší než 00:00.'
-            )
+            messagebox.showerror(self.t('common.error'), self.t('timer.zero_not_allowed'))
             return False
 
         self.stop_laps_countdown(reset=False)
@@ -5790,7 +5370,7 @@ class PlayoffApp:
         dlg.transient(self.root)
         dlg.grab_set()
 
-        tk.Label(dlg, text='Nadpis:').pack(padx=10, pady=(10, 4))
+        tk.Label(dlg, text=self.t('bracket.title_label')).pack(padx=10, pady=(10, 4))
 
         ent = tk.Entry(dlg, width=40)
         current = self.bracket.titles[r_idx] if r_idx < len(self.bracket.titles) else ""
@@ -5830,12 +5410,13 @@ class PlayoffApp:
 
         tk.Label(dlg, text=self.t('bracket.title_label')).pack(padx=10, pady=(10, 4))
         ent = tk.Entry(dlg, width=40)
-        ent.insert(0, getattr(self, "team_table_title", TEAM_TABLE_DEFAULT_TITLE))
+        default_title = team_table_default_title(self.language)
+        ent.insert(0, getattr(self, "team_table_title", default_title))
         ent.pack(padx=10, pady=4)
         ent.focus_set()
 
         def on_ok():
-            self.team_table_title = ent.get().strip() or TEAM_TABLE_DEFAULT_TITLE
+            self.team_table_title = ent.get().strip() or default_title
             dlg.destroy()
             self.redraw()
 
@@ -5849,7 +5430,7 @@ class PlayoffApp:
 
     def get_team_table_headers(self):
         self.team_table_headers = normalize_team_table_headers(
-            getattr(self, "team_table_headers", TEAM_TABLE_DEFAULT_HEADERS)
+            getattr(self, "team_table_headers", team_table_default_headers(self.language)), self.language
         )
         return self.team_table_headers
 
@@ -5871,7 +5452,7 @@ class PlayoffApp:
         ent.focus_set()
 
         def on_ok():
-            headers[index] = ent.get().strip() or TEAM_TABLE_DEFAULT_HEADERS[index]
+            headers[index] = ent.get().strip() or team_table_default_headers(self.language)[index]
             self.team_table_headers = headers
             dlg.destroy()
             self.redraw()
@@ -5900,7 +5481,7 @@ class PlayoffApp:
         entry.focus_set()
 
         def on_ok():
-            headers[lane][index] = entry.get().strip() or LAPS_DEFAULT_HEADERS[index]
+            headers[lane][index] = entry.get().strip() or laps_default_headers(self.language)[index]
             self.laps_headers = headers
             self.persist_user_settings(laps_headers=headers)
             dlg.destroy()
@@ -6176,177 +5757,6 @@ class PlayoffApp:
 
         scrollbar.config(command=text.yview)
 
-        help_text = (
-            "NÁPOVĚDA – PLAYOFF GENERÁTOR\n"
-            "Autor: Martin Pihrt © www.pihrt.com\n\n"
-            "Zdrojový kód projektu: https://github.com/pihrt-com/playoff\n\n"
-
-            "=== ZÁKLADNÍ OVLÁDÁNÍ ===\n"
-            "- Počet týmů: Nastavení → Počet týmů max 24\n"
-            "- Generovat prázdné týmy: Nastavení → Generovat týmy\n"
-            "- Editace týmu: Levé tlačítko myši na buňku\n"
-            "- Postup do dalšího kola: Pravé tlačítko myši na tým\n"
-            "- Zamknout editaci: Nastavení → Zamknout editaci týmů\n"
-            "- Smazat obsah: Vymaže pouze názvy týmů\n"
-            "- Vymazat vše: Odstraní pavouka i pozadí\n\n"
-
-            "=== IMPORT ONLINE Z ROBO ===\n"
-            "Nastavení → Import online z ROBO\n"
-            "- Nastavení importu ukládá HTTPS adresu, API klíč a klíč šestnácti slotů předkola i osmifinále\n"
-            "- Náhled stáhne aktuální JSON ROBO, zobrazí místní datum a čas vytvoření dat a před potvrzením nic nezmění\n"
-            "- Import je dostupný jen při zapnutém předkole a pavouku pro 16 týmů\n"
-            "- Předkolo se vyplní celé; v osmifinále zůstávají místa vítězů předkola prázdná\n"
-            "- Pravé tlačítko na vítězi předkola jej přenese podle modré spojnice do určeného slotu osmifinále\n\n"
-
-            "=== KOLO A TITULKY ===\n"
-            "- Kliknutím na nadpis kola lze změnit jeho název\n"
-            "- Poslední sloupec je vždy VÍTĚZ\n\n"
-
-            "=== POJMENOVÁNÍ TÝMŮ ===\n"
-            "Nastavení → Pojmenování týmů\n"
-            "- Sloupce: ID týmu / škola nebo adresa / jméno soutěžícího / nejlepší čas jízdy\n"
-            "- Neomezený počet řádků\n"
-            "- Ruční editace ID, školy a soutěžícího\n"
-            "- Nejlepší čas jízdy se automaticky přebírá z nejrychlejšího platného zeleného kola LAPS\n"
-            "- Import z Excelu přijme i nevyplněné nové sloupce\n"
-            "- Export do Excelu obsahuje nejlepší čas pouze v milisekundách\n"
-            "- Tlačítko Smazat vše\n"
-            "- Data se ukládají do souboru spolu s pavoukem\n\n"
-
-            "=== TABULKA VPRAVO OD PAVOUKA ===\n"
-            "- Při zapnutém předkole se automaticky generuje z předkola i Kola 1 bez duplicitních ID\n"
-            "- Zobrazuje pouze ID, které existují v pojmenování týmů\n"
-            "- Zobrazuje ID, školu, soutěžícího a nejlepší čas jízdy\n"
-            "- Nadpis Účastníci soutěže lze kliknutím změnit\n"
-            "- Řazení je číselně vzestupně\n"
-            "- Velikost písma odpovídá nastavení velikosti pavouka; nejlepší čas používá kompaktní velikost, aby zůstal v jednom řádku\n\n"
-
-            "=== LICHÝ POČET TÝMŮ ===\n"
-            "Nastavení → Chování při lichém počtu vítězů\n"
-            "- Automatický BYE\n"
-            "- Ruční postup\n"
-            "- Čekající hráč\n\n"
-
-            "=== VZHLED ===\n"
-            "Nastavení → Velikost písma\n"
-            "- Malé / Střední / Velké\n\n"
-            "Nastavení → Tloušťka čar\n"
-            "- Normální / Silné\n\n"
-            "Nastavení → Barva pozadí\n"
-            "Nastavení → Načíst pozadí\n"
-            "Nastavení → Smazat pozadí\n\n"
-
-            "=== USB SEMAFOR ===\n"
-            "Nastavení → USB nastavení – brána a panely\n"
-            "- Bránu i každý LED displej lze samostatně vypnout volbou Nepoužívat\n"
-            "- Jeden COM port nelze současně přiřadit více zařízením\n"
-            "- Pravá část dialogu ukazuje nalezenou bránu a LED displeje\n"
-            "- Nastavení Baud rate (výchozí 115200)\n"
-            "- Timeout odpovědi (výchozí 10 s)\n\n"
-            "- TEST ID-x ověří právě zvolený port bez nutnosti uložit nastavení; RESET ID-x uzavře pouze tento panel a obnoví jeho aktuální obsah\n\n"
-            "Tlačítko START:\n"
-            "- Odešle text 'start' do zařízení\n"
-            "- Očekává zpět text 'ok'\n"
-            "- Stav je zobrazen v horní liště\n\n"
-
-            "=== ODPOČET ===\n"
-            "Nastavení → Povolit odpočet\n"
-            "- Volba zobrazuje časovač MM:SS v režimech PLAYOFF i LAPS\n"
-            "- Pravým tlačítkem myši lze změnit společný nastavený čas\n\n"
-            "Režim PLAYOFF:\n"
-            "- Pod vítězem se zobrazí jednorázový odpočet\n"
-            "Režim spuštění odpočtu:\n"
-            "- Spustit odpočet ihned (po START)\n"
-            "- Spustit odpočet až po semaforu (OK)\n\n"
-
-            "Režim LAPS:\n"
-            "- Odpočet je dole uprostřed nad poli A a B\n"
-            "- Levé tlačítko spustí odpočet od nastaveného maxima nebo jej kdykoliv resetuje\n"
-            "- Po vypršení se odpočet automaticky obnoví a pokračuje v dalším cyklu\n"
-            "- Posledních 10 sekund bliká pozadí černě a červeně, text zůstává bílý\n"
-            "- Vypnutí odpočtu nebo změna režimu cyklus zastaví\n\n"
-
-            "=== TÝMY A HISTORIE V LAPS ===\n"
-            "- Modrá tlačítka Team, + a − přepínají dvojice týmů 1/2, 3/4 a dále; vedle tlačítek je aktuální dvojice vždy viditelná\n"
-            "- Každý tým má vlastní historii a vlastní pokračující číslování ve sloupci Jízda\n"
-            "- Kliknutím na modré záhlaví změníš název jednotlivého sloupce zvlášť pro A a B\n"
-            "- Přepnutí na jinou dvojici původní výsledky nesmaže; po návratu se znovu zobrazí\n"
-            "- Nad tabulkami se při přesné shodě ID zobrazí škola a soutěžící z Pojmenování týmů\n"
-            "- Nastavení → LAPS → LAPS max počet týmů přijímá sudé číslo nejméně 2\n"
-            "- Nastavení → LAPS umožňuje po potvrzení vymazat výsledky všech týmů\n"
-            "- Tlačítka SMAZAT nad tabulkami mažou jen právě zobrazenou dvojici\n\n"
-
-            "=== PLATNOST KOL V LAPS ===\n"
-            "- U každého záznamu A i B tlačítko ZNEPLATNIT řádek přeškrtne, ale nesmaže jej ani nezmění tým či číslo jízdy\n"
-            "- Neplatné záznamy se nezapočítávají do zeleně označeného nejrychlejšího kola\n"
-            "- Tlačítko OBNOVIT vrátí záznam mezi platná kola\n\n"
-
-            "=== ČAS KOLA NA LED DISPLEJI ===\n"
-            "Nastavení → Měřit a zobrazit čas kola\n"
-            "- Zobrazí měřený čas drah A a B v aplikaci\n"
-            "Nastavení → Odesílat na LED průběžný čas\n"
-            "- Je-li volba zapnutá, během jízdy pravidelně aktualizuje příslušný LED displej\n"
-            "- Po dokončení dráhy zůstane na jejím displeji konečný čas\n"
-            "Nastavení → Rychlost obnovování\n"
-            "- Nabízí intervaly od 0,1 s do 1,0 s\n"
-            "- Kratší interval znamená plynulejší aktualizaci displeje\n\n"
-
-            "=== PROPAGAČNÍ TEXT NA LED DISPLEJÍCH ===\n"
-            "Nastavení → Nastavit propagační text\n"
-            "- Uloží text o délce nejvýše 79 základních znaků bez diakritiky\n"
-            "- Plynulá rotace řízená aplikací funguje i se starším firmwarem panelu\n"
-            "- Další volby jsou nativní rolování panelu SCR a statický text TXT\n"
-            "- Posuvník nastavuje rychlost 1 až 20 znaků za sekundu\n"
-            "- Text, režim i rychlost se ukládají do uživatelského nastavení a projektu\n"
-            "- Tlačítko PROMO vedle režimu LAPS odešle text na všechny nastavené LED displeje\n"
-            "- PROMO je dostupné pouze tehdy, když neběží odpočet, závod ani měření času\n"
-            "- START nebo potvrzená změna režimu PLAYOFF/LAPS propagační text z displejů smaže\n\n"
-
-            "=== PDF EXPORT ===\n"
-            "Nastavení → Export do PDF PLAYOFF\n"
-            "- První stránka: pavouk + vítěz + datum a čas exportu\n"
-            "- Další stránka: tabulka pojmenování týmů\n"
-            "Nastavení → Export do PDF LAPS\n"
-            "- Vytvoří jednu stránku pro každý nastavený tým se všemi jeho jízdami\n"
-            "- Pod nadpisem uvede školu, soutěžícího a nejlepší platný čas týmu\n"
-            "- Zachová barevné rozlišení nejrychlejších, krátkých a neplatných jízd\n\n"
-
-            "=== PROJEKTOROVÝ REŽIM ===\n"
-            "Nastavení → Celá obrazovka ZAP/VYP\n"
-            "- Přepne aplikaci na fullscreen\n"
-            "- Klávesa ESC režim ukončí\n\n"
-
-            "=== ZVUKY ===\n"
-            "Nastavení → Zvuky\n"
-            "- V knihovně jsou vestavěná pípnutí a lze přidat vlastní WAV nebo MP3.\n"
-            "- Každá událost má výběr zvuku, přepínač, hlasitost 0–100 % a tlačítko Test.\n"
-            "- V knihovně lze přidat více souborů WAV nebo MP3 najednou. Stop zvuku zastaví právě přehrávané zvuky.\n"
-            "- Předstih v LAPS se zadává v sekundách a upozornění zazní jednou za cyklus.\n\n"
-
-            "=== UKLÁDÁNÍ A NAČÍTÁNÍ ===\n"
-            "Nastavení → Uložit do souboru (pouze nastavení)\n"
-            "- Uloží stav soutěže a nastavení do .setup nebo JSON včetně odkazů na vlastní média.\n\n"
-            "Nastavení → Uložit do složky (ZIP)\n"
-            "- Přidá do ZIPu knihovnu vlastních zvuků a právě použité obrázkové pozadí.\n\n"
-            "Nastavení → Načíst ze souboru\n"
-            "- Načte .setup, JSON nebo ZIP včetně přibalených médií.\n\n"
-
-            "=== AKTUALIZACE ===\n"
-            "Nastavení → Kontrola aktualizace\n"
-            "- Ověří novou verzi programu na internetu\n"
-            "- Samostatné okno ukazuje stav stahování, velikost a průběh v procentech\n"
-            "- Stažený instalátor se před spuštěním ověří podle velikosti a SHA-256\n"
-            "- Při chybě lze stahování zopakovat nebo znovu spustit původní Playoff\n\n"
-
-            "=== DEBUG ===\n"
-            "Nastavení → Debug\n"
-            "- Zobrazuje zjištěné COM porty, stav GATE a každého panelu ID-1 až ID-4, fronty odesílání i historii událostí programu a USB\n"
-            "- Historii lze vymazat; okno ji při otevření průběžně aktualizuje\n\n"
-
-            "=== ČAS A DATUM ===\n"
-            "- V horní liště se zobrazuje aktuální datum a čas v reálném čase\n"
-        )
-
         text.insert("1.0", self.t('help.content'))
         repository_url = "https://github.com/pihrt-com/playoff"
         link_start = text.search(repository_url, "1.0", tk.END)
@@ -6470,12 +5880,12 @@ class PlayoffApp:
         record = self.team_record_by_id(team_id)
         if record:
             if record["school"]:
-                lines.append(f"Škola: {record['school']}")
+                lines.append(self.t('teams.school_value', value=record['school']))
             if record["participant"]:
-                lines.append(f"Soutěžící: {record['participant']}")
+                lines.append(self.t('teams.participant_value', value=record['participant']))
         best_time = self.team_best_time_display(team_id)
         if best_time:
-            lines.append(f"Nejlepší čas: {best_time}")
+            lines.append(self.t('teams.best_time_value', value=best_time))
         return lines
 
     # --- playoff mode ---
@@ -6600,7 +6010,7 @@ class PlayoffApp:
             title_id = self.canvas.create_text(
                 col_x + box_w/2,
                 margin_y - 10,
-                text=self.bracket.pre_titles[0] if self.bracket.pre_titles else "Předkolo",
+                text=self.bracket.pre_titles[0] if self.bracket.pre_titles else self.t('bracket.pre_round_default'),
                 font=title_font,
                 fill=TITLE_COLOR,
                 width=box_w + 60,
@@ -6874,7 +6284,7 @@ class PlayoffApp:
                     table_font_size = min(cell_font_size - 1, 18)
                     row_h = max(26, table_font_size + 10)
 
-                    table_title = getattr(self, "team_table_title", TEAM_TABLE_DEFAULT_TITLE)
+                    table_title = getattr(self, "team_table_title", team_table_default_title(self.language))
                     title_row_h = row_h
                     title_id = self.canvas.create_text(
                         (table_x1 + table_x2) / 2, table_y + title_row_h / 2,
@@ -7388,7 +6798,7 @@ class PlayoffApp:
         )
 
         for x1, x2, text, tag, button_font in (
-            (10, 78, "Team", "laps_team_settings", ("Arial", 9, "bold")),
+            (10, 78, self.t('laps.team_button'), "laps_team_settings", ("Arial", 9, "bold")),
             (84, 118, "+", "laps_team_next", ("Arial", 15, "bold")),
             (124, 158, "−", "laps_team_previous", ("Arial", 15, "bold")),
         ):
@@ -7426,8 +6836,8 @@ class PlayoffApp:
             if not record:
                 continue
             team_info = (
-                (f"Škola: {record['school']}" if record["school"] else "", "normal"),
-                (f"Soutěžící: {record['participant']}" if record["participant"] else "", "normal"),
+                (self.t('teams.school_value', value=record['school']) if record["school"] else "", "normal"),
+                (self.t('teams.participant_value', value=record['participant']) if record["participant"] else "", "normal"),
             )
             for line_index, (text, weight) in enumerate(team_info):
                 if text:
@@ -7453,7 +6863,7 @@ class PlayoffApp:
         self.canvas.create_text(
             mid // 2 + 60,
             25,
-            text="SMAZAT",
+            text=self.t('common.delete_upper'),
             fill="white",
             font=("Arial", 9, "bold"),
             tags="clear_a"
@@ -7479,7 +6889,7 @@ class PlayoffApp:
         self.canvas.create_text(
             mid,
             25,
-            text="SMAZAT A+B",
+            text=self.t('laps.delete_both'),
             fill="white",
             font=("Arial", 9, "bold"),
             tags="clear_all_laps"
@@ -7503,7 +6913,7 @@ class PlayoffApp:
         self.canvas.create_text(
             mid + mid // 2 + 60,
             25,
-            text="SMAZAT",
+            text=self.t('common.delete_upper'),
             fill="white",
             font=("Arial", 9, "bold"),
             tags="clear_b"
@@ -7559,7 +6969,7 @@ class PlayoffApp:
         # Keep default labels readable in narrow columns at every font scale.
         smallest = min(column_points(left_x1, left_x2)[1] - column_points(left_x1, left_x2)[0],
                        column_points(left_x1, left_x2)[2] - column_points(left_x1, left_x2)[1])
-        while header_metrics.cget("size") > 7 and max(header_metrics.measure("ID"), header_metrics.measure("Jízda")) > smallest - 6:
+        while header_metrics.cget("size") > 7 and max(header_metrics.measure(self.t('teams.id_short')), header_metrics.measure(self.t('laps.ride'))) > smallest - 6:
             header_metrics.configure(size=header_metrics.cget("size") - 1)
         header_font = ("Arial", header_metrics.cget("size"), "bold")
         for lane, x1, x2 in (("a", left_x1, left_x2), ("b", right_x1, right_x2)):
@@ -7640,7 +7050,7 @@ class PlayoffApp:
             )
             self.canvas.create_text(
                 (action_x1 + left_x2 - validity_margin) / 2, y,
-                text="OBNOVIT" if invalid else "ZNEPLATNIT",
+                text=self.t('laps.restore') if invalid else self.t('laps.invalidate'),
                 fill="white", font=("Arial", max(7, row_font[1] - 8), "bold"), tags=action_tag,
             )
             self.canvas.tag_bind(
@@ -7707,7 +7117,7 @@ class PlayoffApp:
             )
             self.canvas.create_text(
                 (action_x1 + right_x2 - validity_margin) / 2, y,
-                text="OBNOVIT" if invalid else "ZNEPLATNIT",
+                text=self.t('laps.restore') if invalid else self.t('laps.invalidate'),
                 fill="white", font=("Arial", max(7, row_font[1] - 8), "bold"), tags=action_tag,
             )
             self.canvas.tag_bind(
@@ -7798,7 +7208,7 @@ class PlayoffApp:
         if self.pre_round_enabled and self.bracket.pre_rounds:
             rounds = self.bracket.pre_rounds + base_rounds
             titles_list = (
-                self.bracket.pre_titles if self.bracket.pre_titles else ["Předkolo"]
+                self.bracket.pre_titles if self.bracket.pre_titles else [self.t('bracket.pre_round_default')]
             ) + base_titles
             offset = 1
         else:
@@ -8201,7 +7611,7 @@ class PlayoffApp:
         pdf.drawRightString(
             page_w - 120,
             20,
-            f"Export: {dt}. Generováno programem PLAYOFF od www.pihrt.com"
+            self.t('pdf.export_footer', datetime=dt)
         )
 
         # === TABULKA POJMENOVÁNÍ TÝMŮ NA SAMOSTATNÉ STRÁNCE PDF ===
@@ -8229,7 +7639,7 @@ class PlayoffApp:
                     pdf.drawCentredString(
                         x1 + table_w / 2,
                         current_y - row_h / 2 - 4,
-                        getattr(self, "team_table_title", TEAM_TABLE_DEFAULT_TITLE),
+                        getattr(self, "team_table_title", team_table_default_title(self.language)),
                     )
                     current_y -= row_h
                     x = x1
@@ -8275,7 +7685,7 @@ class PlayoffApp:
                 pdf.drawRightString(
                     page_w - 120,
                     20,
-                    f"Export: {dt}. Generováno programem PLAYOFF od www.pihrt.com"
+                    self.t('pdf.export_footer', datetime=dt)
                 )
 
         except Exception as e:
@@ -8303,7 +7713,7 @@ class PlayoffApp:
         fname = filedialog.asksaveasfilename(
             defaultextension=".pdf",
             filetypes=[(self.t('pdf.file_type'), "*.pdf")],
-            initialfile="LAPS_vysledky.pdf",
+            initialfile=self.t('laps.pdf_initial_filename'),
         )
         if not fname:
             return False
@@ -8344,7 +7754,7 @@ class PlayoffApp:
 
                 pdf.setFillColor(black)
                 pdf.setFont("DejaVu", 17)
-                pdf.drawCentredString(page_w / 2, title_y, f"LAPS - tým {team_id} - dráha {lane}")
+                pdf.drawCentredString(page_w / 2, title_y, self.t('laps.pdf_title', team_id=team_id, lane=lane))
 
                 pdf.setFont("DejaVu", 10)
                 summary_y = title_y - 18
@@ -8430,7 +7840,7 @@ class PlayoffApp:
                 pdf.drawRightString(
                     page_w - margin,
                     18,
-                    f"Tým {team_id} z {self.laps_max_teams} - Generováno programem PLAYOFF od www.pihrt.com",
+                    self.t('laps.pdf_footer', team_id=team_id, total=self.laps_max_teams),
                 )
                 pdf.showPage()
 

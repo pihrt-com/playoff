@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -35,7 +36,7 @@ class UpdateCheckTests(unittest.TestCase):
 
     def test_invalid_manifest_is_rejected(self):
         opener = mock.Mock(return_value=_Response(b"[]"))
-        with self.assertRaisesRegex(ValueError, "formát"):
+        with self.assertRaisesRegex(ValueError, re.escape(playoff.module_t("update.manifest_format"))):
             playoff.fetch_update_info(opener)
 
     def test_manifest_rejects_missing_integrity_metadata_or_foreign_url(self):
@@ -45,7 +46,7 @@ class UpdateCheckTests(unittest.TestCase):
                 "url": "https://github.com/pihrt-com/playoff/releases/download/1.2.3/PlayoffSetup_1.2.3.exe",
                 "size": 123,
             })
-        with self.assertRaisesRegex(ValueError, "očekávaný HTTPS release"):
+        with self.assertRaisesRegex(ValueError, re.escape(playoff.module_t("update.manifest_url"))):
             playoff.validate_update_info({
                 "version": "1.2.3",
                 "url": "https://example.test/setup.exe",

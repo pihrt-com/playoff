@@ -23,7 +23,7 @@ RELEASE_DOWNLOAD_PREFIX = "https://github.com/pihrt-com/playoff/releases/downloa
 
 
 def updater_language():
-    path = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Playoff", ".playoff_settings.json")
+    path = os.path.join(os.path.expanduser("~"), ".playoff_settings.json")
     try:
         with open(path, encoding="utf-8") as settings_file:
             code = str(json.load(settings_file).get("language", "cs")).lower()
@@ -393,9 +393,7 @@ class UpdaterWindow:
             self.set_indeterminate(False)
             percent = min(100, received * 100 / total)
             self.progress.config(value=percent)
-            self.detail_var.set(
-                f"{format_bytes(received)} z {format_bytes(total)}  ({percent:.0f} %)"
-            )
+            self.detail_var.set(t("progress", received=format_bytes(received), total=format_bytes(total), percent=percent))
         else:
             self.set_indeterminate(True)
             self.detail_var.set(t("downloaded", size=format_bytes(received)))
@@ -443,7 +441,7 @@ class UpdaterWindow:
                     friendly = describe_error(error)
                     self.status_var.set(t("failed_status"))
                     self.detail_var.set(friendly)
-                    self.log(f"CHYBA: {friendly}")
+                    self.log(t("error_prefix", error=friendly))
                     self.log(t("technical_details", type=type(error).__name__, error=error))
                     self.show_recovery_buttons()
         except queue.Empty:

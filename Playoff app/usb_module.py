@@ -11,6 +11,8 @@ import time
 import sys
 from datetime import datetime
 
+import i18n
+
 try:
     import serial
     import serial.tools.list_ports as list_ports
@@ -35,7 +37,7 @@ def _dbg(msg: str):
 
 
 class SerialHandler:
-    def __init__(self, verbose: bool = False, prevent_reset: bool = True, event_sink=None):
+    def __init__(self, verbose: bool = False, prevent_reset: bool = True, event_sink=None, language=None):
         self.ser = None
         self.port = DEFAULT_SERIAL_PORT
         self.baud = DEFAULT_SERIAL_BAUD
@@ -49,6 +51,10 @@ class SerialHandler:
         self.write_lock = threading.Lock()
         self.open_lock = threading.Lock()
         self.event_sink = event_sink
+        self.language = i18n.normalize_language(language)
+
+    def _t(self, key, **values):
+        return i18n.translate(self.language, f"usb.module.{key}", **values)
 
     def _log(self, msg: str):
         try:
@@ -84,7 +90,7 @@ class SerialHandler:
     ):
 
         if not PY_SERIAL_AVAILABLE:
-            raise RuntimeError("pyserial není nainstalován")
+            raise RuntimeError(self._t('pyserial_missing'))
 
         with self.open_lock:
             if self.is_open():
@@ -291,6 +297,7 @@ class USBManager:
             verbose=verbose,
             prevent_reset=prevent_reset,
             event_sink=getattr(app, "record_debug_event", None),
+            language=getattr(app, "language", None),
         )
 
         self.port = DEFAULT_SERIAL_PORT
@@ -308,6 +315,10 @@ class USBManager:
         self.display_pending = {display_id: None for display_id in range(1, 5)}
         self.display_workers = {display_id: None for display_id in range(1, 5)}
         self.display_errors = {display_id: "" for display_id in range(1, 5)}
+
+    def _t(self, key, **values):
+        language = getattr(self.app, "language", None)
+        return i18n.translate(language, f"usb.module.{key}", **values)
 
     def _log(self, msg: str):
         try:
@@ -480,7 +491,7 @@ class USBManager:
         current = getattr(self, connection_name)
 
         if not port:
-            self.display_errors[display_id] = "Pro displej není zvolený COM port."
+            self.display_errors[display_id] = self._t('port_missing')
             if current is not None:
                 self.disconnect_display(display_id)
             return False
@@ -499,7 +510,7 @@ class USBManager:
             self.disconnect_display(display_id)
 
         if not PY_SERIAL_AVAILABLE:
-            error = "pyserial není nainstalován."
+            error = self._t('pyserial_missing')
             self.display_errors[display_id] = error
             self._log(f"Display connect skipped: {error}")
             return False
@@ -614,10 +625,10 @@ class USBManager:
     def probe_display(self, id):
         """Send the firmware's harmless PING request and record its reply."""
         if id not in self.display_locks:
-            return False, "Neplatné ID panelu."
+            return False, self._t('invalid_panel_id')
         with self.display_locks[id]:
             if not self._connect_display(id):
-                return False, self.display_error(id) or "Panel nelze otevřít."
+                return False, self.display_error(id) or self._t('panel_open_failed')
             settings = self._display_settings(id)
             _port, _baud, connection_name = settings
             ser = getattr(self, connection_name)
@@ -645,19 +656,19 @@ class USBManager:
                     # whose in_waiting counter is updated just after PING.
                     reply_bytes = ser.read(1)
                 reply = reply_bytes.decode(errors="replace").strip()
-                self._log(f"ID-{id} {_port} RX {reply or '(bez odpovědi)'}")
+                self._log(f"ID-{id} {_port} RX {reply or self._t('no_response_parenthesized')}")
                 # CLS, SPD and TXT each acknowledge with OK. A USB read can
                 # contain those earlier acknowledgements together with the
                 # PONG for this probe, so inspect complete response lines.
                 reply_lines = [line.strip().upper() for line in reply.splitlines()]
                 success = "PONG" in reply_lines
                 if not success:
-                    self.display_errors[id] = reply or "Bez odpovědi na PING."
+                    self.display_errors[id] = reply or self._t('ping_no_response')
                     # A USB-CDC handle may remain marked open after a cable was
                     # removed. Drop it here so the next independent retry opens
                     # a fresh connection instead of writing to a stale handle.
                     self.disconnect_display(id)
-                return success, reply or "Bez odpovědi na PING."
+                return success, reply or self._t('ping_no_response')
             except Exception as error:
                 self.display_errors[id] = str(error)
                 self._log(f"ID-{id} {_port} PING error {error}")

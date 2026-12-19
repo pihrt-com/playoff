@@ -111,7 +111,7 @@ def add_sound(source):
         data = handle.read(MEDIA_LIMIT + 1)
     if not data or len(data) > MEDIA_LIMIT:
         raise ValueError(_t("file_size"))
-    name = re.sub(r"[^\w -]", "_", source.stem)[:60].strip() or "Zvuk"
+    name = re.sub(r"[^\w -]", "_", source.stem)[:60].strip() or _t("default_name")
     sound = f"{hashlib.sha256(data).hexdigest()}--{name}{suffix}"
     write_bytes(media_root() / "sounds" / sound, data)
     return sound

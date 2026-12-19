@@ -98,7 +98,7 @@ class RoboImportTests(unittest.TestCase):
         app.pre_round_enabled = False
         plan = playoff.robo_import_plan(SAMPLE_PAYLOAD, playoff.robo_import_default_rules())
 
-        with self.assertRaisesRegex(ValueError, "vypnutém předkole"):
+        with self.assertRaisesRegex(ValueError, "Používat předkolo"):
             app.apply_robo_import_plan(plan)
 
     def test_missing_or_duplicate_robo_rank_is_rejected(self):

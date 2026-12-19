@@ -20,7 +20,7 @@ class UpdateManifestTests(unittest.TestCase):
         )
         self.assertEqual(
             playoff.update_notes_text({}),
-            "Popis změn této verze není k dispozici.",
+            playoff.module_t("update.notes_missing"),
         )
 
     def test_manifest_matches_release_version(self):

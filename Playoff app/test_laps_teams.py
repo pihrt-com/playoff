@@ -287,16 +287,17 @@ class LapsMenuAndSetupTests(unittest.TestCase):
                 for item in items
                 if app.canvas.type(item) == "text"
             }
-            self.assertIn("Team", text_items)
+            self.assertIn(app.t('laps.team_button'), text_items)
             self.assertIn("1-2", text_items)
-            self.assertIn("Platnost", text_items)
+            validity = app.t('laps.validity')
+            self.assertIn(validity, text_items)
             for lane in ("a", "b"):
                 for index in range(5):
                     self.assertTrue(app.canvas.find_withtag(f"laps_header_{lane}_{index}"))
 
-            header_text = next(text for text in text_items if "Jízda" in text)
+            header_text = next(text for text in text_items if app.t('laps.ride') in text)
             self.assertEqual(
-                app.canvas.itemcget(text_items["Platnost"], "font"),
+                app.canvas.itemcget(text_items[validity], "font"),
                 app.canvas.itemcget(text_items[header_text], "font"),
             )
             team_tags = app.canvas.find_withtag("laps_team_settings")

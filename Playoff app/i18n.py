@@ -7,12 +7,7 @@ from pathlib import Path
 
 
 DEFAULT_LANGUAGE = "cs"
-LANGUAGES = {
-    "cs": "Čeština",
-    "sk": "Slovenčina",
-    "en": "English",
-    "de": "Deutsch",
-}
+LANGUAGES = ("cs", "sk", "en", "de")
 _LOCALE_DIRECTORY = Path(__file__).with_name("i18n")
 _CACHE = {}
 
