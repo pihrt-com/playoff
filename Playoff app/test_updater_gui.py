@@ -136,6 +136,20 @@ class UpdaterDownloadTests(unittest.TestCase):
             close_fds=True,
         )
 
+    @mock.patch.object(updater.subprocess, "Popen")
+    @mock.patch.object(updater.os.path, "exists", return_value=True)
+    def test_original_app_restart_uses_a_fresh_tcl_environment(self, _exists, popen):
+        with mock.patch.dict(updater.os.environ, {
+            "TCL_LIBRARY": r"C:\Temp\_MEI-updater\_tcl_data",
+            "TK_LIBRARY": r"C:\Temp\_MEI-updater\_tk_data",
+        }, clear=False):
+            updater.launch_original_application("playoff.exe")
+
+        environment = popen.call_args.kwargs["env"]
+        self.assertEqual(environment["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        self.assertNotIn("TCL_LIBRARY", environment)
+        self.assertNotIn("TK_LIBRARY", environment)
+
 
 class UpdaterWindowTests(unittest.TestCase):
     def setUp(self):

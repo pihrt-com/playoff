@@ -36,6 +36,15 @@ def t(key, **values):
     return i18n.translate(updater_language(), f"updater.{key}", **values)
 
 
+def independent_child_environment(environment=None):
+    """Prepare a fresh environment for an independent frozen executable."""
+    child_environment = dict(os.environ if environment is None else environment)
+    child_environment["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for variable in ("TCL_LIBRARY", "TK_LIBRARY", "_MEIPASS2"):
+        child_environment.pop(variable, None)
+    return child_environment
+
+
 def configure_tls_certificates():
     """Provide a CA bundle when this one-file updater runs from its temp folder."""
     candidates = (
@@ -254,7 +263,11 @@ def launch_original_application(target_path):
     command = [target_path]
     if target_path.lower().endswith(".py"):
         command = [sys.executable, target_path]
-    return subprocess.Popen(command, close_fds=True)
+    return subprocess.Popen(
+        command,
+        close_fds=True,
+        env=independent_child_environment(),
+    )
 
 
 def installer_destination(version):

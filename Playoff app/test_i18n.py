@@ -5,12 +5,54 @@ import subprocess
 import sys
 import textwrap
 import unittest
+from unittest import mock
 
 import i18n
 import playoff
 
 
 class I18nTests(unittest.TestCase):
+    def test_frozen_restart_uses_a_fresh_tcl_environment(self):
+        source = {
+            "TCL_LIBRARY": r"C:\Temp\_MEI-old\_tcl_data",
+            "TK_LIBRARY": r"C:\Temp\_MEI-old\_tk_data",
+            "_MEIPASS2": r"C:\Temp\_MEI-old",
+            "KEEP_ME": "value",
+        }
+
+        child = playoff.independent_child_environment(source)
+
+        self.assertEqual(child["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        self.assertEqual(child["KEEP_ME"], "value")
+        self.assertNotIn("TCL_LIBRARY", child)
+        self.assertNotIn("TK_LIBRARY", child)
+        self.assertNotIn("_MEIPASS2", child)
+        self.assertEqual(source["TCL_LIBRARY"], r"C:\Temp\_MEI-old\_tcl_data")
+
+    def test_language_change_restarts_with_an_independent_environment(self):
+        app = playoff.PlayoffApp.__new__(playoff.PlayoffApp)
+        app.language = "cs"
+        app.language_var = mock.Mock()
+        app.language_var.get.return_value = "en"
+        app.persist_user_settings = mock.Mock()
+        app.root = mock.Mock()
+
+        with mock.patch.object(playoff.messagebox, "showinfo"), \
+             mock.patch.object(playoff.subprocess, "Popen") as popen, \
+             mock.patch.dict(playoff.os.environ, {
+                 "TCL_LIBRARY": r"C:\Temp\_MEI-old\_tcl_data",
+                 "TK_LIBRARY": r"C:\Temp\_MEI-old\_tk_data",
+             }, clear=False), \
+             mock.patch.object(playoff.sys, "frozen", True, create=True):
+            app.change_language()
+
+        environment = popen.call_args.kwargs["env"]
+        self.assertEqual(environment["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+        self.assertNotIn("TCL_LIBRARY", environment)
+        self.assertNotIn("TK_LIBRARY", environment)
+        popen.assert_called_once()
+        app.root.destroy.assert_called_once_with()
+
     def test_all_catalogs_have_the_same_keys(self):
         expected = i18n.translation_keys(i18n.DEFAULT_LANGUAGE)
         self.assertTrue(expected)

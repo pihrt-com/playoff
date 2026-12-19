@@ -2,6 +2,10 @@
 
 ## Připravované změny
 
+## 1.0.45 – 19. 12. 2026
+
+- Opraven restart zabalené aplikace po změně jazyka. Nová instance už nepřebírá dočasné cesty Tcl/Tk původního procesu, takže po přepnutí jazyka nevznikne chyba chybějícího `init.tcl`; stejná ochrana se používá při návratu z updateru.
+
 ## 1.0.44 – 19. 12. 2026
 
 - Dokončen překlad aktivního uživatelského rozhraní do češtiny, slovenštiny, angličtiny a němčiny. Katalogy nyní pokrývají menu, výchozí názvy kol a tabulek, LAPS, PDF, stavové a diagnostické zprávy, ROBO, zvuky, USB i updater; updater čte jazyk ze stejného uživatelského nastavení jako hlavní aplikace.

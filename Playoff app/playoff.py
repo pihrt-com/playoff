@@ -3,7 +3,7 @@
 # -*- coding: utf-8 -*-
 __author__ = 'Martin Pihrt'
 
-APP_current       = "1.0.44"                                         # current version of the application
+APP_current       = "1.0.45"                                         # current version of the application
 APP_date          = "19.12.2026"                                     # current version date
 update_check_link = "https://raw.githubusercontent.com/pihrt-com/playoff/refs/heads/main/Playoff%20app/version.json"    # path to JSON with APP version
 release_download_prefix = "https://github.com/pihrt-com/playoff/releases/download/"
@@ -72,6 +72,15 @@ def load_saved_language():
 def module_t(key, language=None, **values):
     """Translate text produced outside a PlayoffApp instance."""
     return i18n.translate(language or load_saved_language(), key, **values)
+
+
+def independent_child_environment(environment=None):
+    """Prepare a fresh environment for an independent frozen executable."""
+    child_environment = dict(os.environ if environment is None else environment)
+    child_environment['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    for variable in ('TCL_LIBRARY', 'TK_LIBRARY', '_MEIPASS2'):
+        child_environment.pop(variable, None)
+    return child_environment
 
 
 try:
@@ -2340,7 +2349,11 @@ class PlayoffApp:
                     if not os.path.isfile(updater):
                         raise FileNotFoundError(self.t('update.updater_missing', path=updater))
                     updater_command = build_updater_command(updater, exe_path, info)
-                    subprocess.Popen(updater_command, close_fds=True)
+                    subprocess.Popen(
+                        updater_command,
+                        close_fds=True,
+                        env=independent_child_environment(),
+                    )
                 except Exception as e:
                     messagebox.showerror(self.t('update.updater_error_title'), self.t('update.updater_error_message', error=e))
                     return
@@ -4999,7 +5012,11 @@ class PlayoffApp:
             command = [sys.executable]
         else:
             command.append(os.path.abspath(__file__))
-        subprocess.Popen(command, close_fds=True)
+        subprocess.Popen(
+            command,
+            close_fds=True,
+            env=independent_child_environment(),
+        )
         self.root.destroy()
 
     def update_timer_visibility(self):
