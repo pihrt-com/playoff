@@ -13,6 +13,8 @@ Import pro předkolo používá výsledky soutěžního systému [ROBO](https://
 
 Uživatelské rozhraní lze v nabídce Nastavení přepnout mezi češtinou, slovenštinou, angličtinou a němčinou. Zvolený jazyk se po restartu použije v menu, dialogových a stavových zprávách, LAPS, PDF exportech, diagnostice USB i samostatném updateru.
 
+Podrobný návod k instalaci, režimům PLAYOFF a LAPS, týmům a ROBO, USB panelům, zvukům, diagnostice, aktualizacím a hardware je dostupný česky i anglicky v [GitHub Wiki](https://github.com/pihrt-com/playoff/wiki).
+
 ## Aplikace
 
 Magnetická tabule (takto to nemá vypadat)
