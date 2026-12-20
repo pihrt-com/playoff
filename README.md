@@ -7,13 +7,14 @@
 
 Zde naleznete aplikaci pro MS Windows (instalace i portable verze), dokumentaci hardware (zapojení, 3D modely, STL soubory) a firmware pro Arduino.
 
-V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadáváme číslo nebo název týmu, pravým tlačítkem postupujeme tým do dalšího kola. Výsledný pavouk lze uložit, načíst, exportovat do PDF a propojit se startovními semafory. Nebo se lze přepnout do řežimu měření časů jednotlivých kol. Pokud je kolo kratší než 10 vteřin je podbarvené pole červené. Nejkratší čas v kolech je podbarven zeleně.
+V aplikaci lze generovat pavouka až pro 28 týmů. Levým tlačítkem zadáváme číslo nebo název týmu, pravým tlačítkem postupujeme tým do dalšího kola. Výsledný pavouk lze uložit, načíst, exportovat do PDF a propojit se startovními semafory. Nebo se lze přepnout do řežimu měření časů jednotlivých kol.
 
 Import pro předkolo používá výsledky soutěžního systému [ROBO](https://github.com/pihrt-com/robo).
 
-Uživatelské rozhraní lze v nabídce Nastavení přepnout mezi češtinou, slovenštinou, angličtinou a němčinou. Zvolený jazyk se po restartu použije v menu, dialogových a stavových zprávách, LAPS, PDF exportech, diagnostice USB i samostatném updateru.
+Uživatelské rozhraní lze v nabídce Nastavení přepnout mezi češtinou, slovenštinou, angličtinou a němčinou.
 
 Podrobný návod k instalaci, režimům PLAYOFF a LAPS, týmům a ROBO, USB panelům, zvukům, diagnostice, aktualizacím a hardware je dostupný česky i anglicky v [GitHub Wiki](https://github.com/pihrt-com/playoff/wiki).
+
 
 ## Aplikace
 
@@ -27,6 +28,7 @@ App (takto vypadá okno aplikace)
 
 [![](https://github.com/pihrt-com/playoff/blob/main/Example/ex9.png?raw=true)](https://github.com/pihrt-com/playoff/blob/main/Example/ex9.png)
 
+
 ## Opakovaný odpočet v režimu LAPS
 
 Volba „Povolit odpočet“ zobrazuje časovač také v režimu LAPS, kde je umístěný dole uprostřed nad poli A a B. Pravým tlačítkem se nastavuje společný interval `MM:SS`; levým tlačítkem se odpočet spustí od maxima nebo se na maximum kdykoliv vrátí a znovu spustí.
@@ -35,201 +37,26 @@ Po dosažení nuly se nastavený interval automaticky obnoví a začne další c
 
 V horní liště LAPS jsou samostatná tlačítka `SMAZAT` pro A a B a mezi nimi červené tlačítko `SMAZAT A+B`. Společná akce po potvrzení smaže záznamy obou drah právě zobrazené dvojice a obnoví jejich číslování jízd od jedničky. Úplné vymazání výsledků všech dvojic je dostupné v podmenu `Nastavení → LAPS` a provede je také hlavní akce `Vymazat všechno`.
 
-Původní položka exportu se jmenuje `Export do PDF PLAYOFF`. Nová položka `Export do PDF LAPS` uloží jednu stránku pro každý nastavený tým se všemi jeho jízdami. Tabulka používá stejné sloupce a barevné rozlišení jako aplikace, ale neobsahuje ovládací tlačítka.
 
 ## Průběžný čas na LED displejích
 
-V nabídce Nastavení lze volbou „Měřit a zobrazit čas kola“ zapnout měření drah A a B. Zatržítko „Odesílat na LED průběžný čas“ navíc zapne pravidelné odesílání běžícího času na příslušný LED displej.
+V nabídce Nastavení lze volbou „Měřit a zobrazit čas kola“ zapnout měření drah A a B. Zatržítko „Odesílat na LED průběžný čas“ navíc zapne pravidelné odesílání běžícího času na příslušný LED displej. Položka „Rychlost obnovování“ nabízí intervaly od 0,1 s do 1,0 s. Každý displej se aktualizuje jen po dobu běhu své dráhy; po dojezdu se okamžitě odešle přesný konečný čas a druhá dráha může pokračovat. Průběžné odesílání je ve výchozím nastavení vypnuté.
 
-Položka „Rychlost obnovování“ nabízí intervaly od 0,1 s do 1,0 s. Každý displej se aktualizuje jen po dobu běhu své dráhy; po dojezdu se okamžitě odešle přesný konečný čas a druhá dráha může pokračovat. Průběžné odesílání je ve výchozím nastavení vypnuté.
+## Maticové LED displeje s MAX7219
 
-Nastavení se ukládá do uživatelského souboru `.playoff_settings.json` i do uloženého projektu `.setup`.
+V dialogu `Nastavení → USB spojení a panely` má každý panel vlastní volbu obsahu pro režim `PLAYOFF` i `LAPS`. Přepnutí režimu ihned odešle nově zvolený obsah na všechny připojené panely. U maticových panelů ID-3 a ID-4 lze navíc zvolit `Odpočet + stopky A` nebo `Odpočet + stopky B`. Na dvanáctimodulovém panelu je odpočet vlevo a čas příslušné dráhy vpravo. Každý panel ID-1 až ID-4 má v témže dialogu samostatnou volbu `Posun (ms)` pro vlastní rolování a animace firmware. Rychlost propagačního textu se nastavuje nezávisle.
 
-## Maticové panely MAX7219
-
-V dialogu `Nastavení → USB spojení a panely` má každý panel vlastní volbu obsahu pro režim `PLAYOFF` i `LAPS`. Přepnutí režimu ihned odešle nově zvolený obsah na všechny připojené panely. U maticových panelů ID-3 a ID-4 lze navíc zvolit `Odpočet + stopky A` nebo `Odpočet + stopky B`; na dvanáctimodulovém panelu je odpočet vlevo a čas příslušné dráhy vpravo.
-
-Každý panel ID-1 až ID-4 má v témže dialogu samostatnou volbu `Posun (ms)` pro vlastní rolování a animace firmware. Rychlost propagačního textu se nastavuje nezávisle. Po skončení PROMO aplikace obnoví uloženou rychlost každého panelu, takže PROMO ani přepnutí režimu nezpomalí jméno soutěžícího na maticovém panelu.
-
-Firmware maticového panelu vyhrazuje horní řádek pro české háčky a čárky a znaky kreslí o řádek níže. Při volbě statického týmu se akcent rolovaného jména nepřekryje přes pevný název týmu vlevo.
-
-## Propagační text na LED displejích
+## Propagační PROMO text na displejích
 
 Položka „Nastavit propagační text“ v nabídce Nastavení uloží text o délce nejvýše 79 základních znaků bez diakritiky. Tlačítko `PROMO` v horní liště odešle text na všechny nastavené LED displeje, pokud právě neběží závod, odpočet ani měření času.
 
-K dispozici je plynulá rotace řízená aplikací, která funguje i s firmwarem displeje 1.0, nativní rolování panelu příkazem `SCR` a statický text příkazem `TXT`. Posuvník nastavuje rychlost od 1 do 20 znaků za sekundu; text, režim i rychlost se ukládají do uživatelského JSON i do souboru projektu. START nebo potvrzená změna režimu PLAYOFF/LAPS propagační text smaže a vrátí běžné chování displejů.
-
-## Inicializace USB zařízení
-
-Okno **Nastavení → Debug** zobrazuje COM porty, stav GATE a panelů ID-1 až ID-4, chyby, fronty a historii událostí. Příkaz **Ověřit USB (PING)** zaznamená odpovědi připojených zařízení. Každá brána a panel mají samostatný reset a u všech čtyř panelů lze nastavit čas čekání na odpověď.
-
-Brána a oba LED displeje se připojují nezávisle. Pro každé zařízení lze zvolit „Nepoužívat“, takže je možné provozovat nebo testovat samotný LED displej bez připojené brány. Aplikace odmítne přiřazení stejného COM portu více zařízením a zobrazí srozumitelnou chybu.
-
-Pravá část dialogu USB nastavení zobrazuje nalezenou bránu a LED displeje podle uloženého přiřazení a dostupných informací zařízení. Dočasně nedostupný nebo právě se probouzející displej neblokuje druhý displej a při dalším odeslání se zkusí znovu. Potvrzení změny nastavení zachová nezměněné spojení displeje a bránu podle potřeby odpojí nebo znovu připojí, takže není nutné odpojovat USB ani restartovat aplikaci.
-
 ## Aktualizace programu
 
-Po potvrzení nové verze se otevře samostatné okno „Aktualizace Playoff“. Zobrazuje připojení k serveru, průběh a velikost stahovaného instalačního souboru, jeho ověření a spuštění instalátoru.
+Po potvrzení nové verze se otevře samostatné okno „Aktualizace Playoff“. Zobrazuje připojení k serveru, průběh a velikost stahovaného instalačního souboru, jeho ověření a spuštění instalátoru. Instalátor před spuštěním kontroluje velikosti a SHA-256 uvedené v aktualizačním manifestu. Při chybě zůstane okno otevřené se srozumitelnou zprávou a technickými podrobnostmi. Uživatel může stahování zopakovat, zavřít updater nebo znovu spustit původní Playoff.
 
-Okno updateru používá ikonu `playoff.ico` stejně jako hlavní aplikace a ostatní dialogy.
+## ROBO 2026
 
-Instalátor se před spuštěním kontroluje podle velikosti a SHA-256 uvedeného v aktualizačním manifestu. Při chybě zůstane okno otevřené se srozumitelnou zprávou a technickými podrobnostmi; uživatel může stahování zopakovat, zavřít updater nebo znovu spustit původní Playoff.
-
-Aplikace nabídne instalaci pouze tehdy, když je číslo zveřejněné verze skutečně vyšší než číslo právě spuštěné verze; starší vydání proto nelze omylem nabídnout jako aktualizaci.
-
----
-
-# Hardware (Arduino MEGA)
-
-Projekt používá dva nezávislé semafory, dvě laserové brány a komunikaci RS485.
-
-## Pinout
-
-### Semafor A
-
-| Pin | Funkce |
-|------|---------|
-| D9 | Red 1 |
-| D10 | Red 2 |
-| D11 | Green |
-| D12 | Piezo A |
-| D22 | Laserová brána A |
-| D25 | WS2812B A (16 LED) |
-
-### Semafor B
-
-| Pin | Funkce |
-|------|---------|
-| D3 | Red 1 |
-| D5 | Red 2 |
-| D6 | Green |
-| D4 | Piezo B |
-| D24 | Laserová brána B |
-| D23 | WS2812B B (16 LED) |
-
-### Ostatní
-
-| Pin | Funkce |
-|------|---------|
-| D8 | START tlačítko |
-| D2 | RS485 EN |
-| D26 | Piezo SUM |
-| RX0/TX0 | USB |
-| RX1/TX1 | RS485 |
-
----
-
-# WS2812B LED pásky
-
-Každý semafor používá samostatný pásek 16 LED.
-
-- LED 0–7 = RED1
-- LED 8–15 = RED2
-- GREEN = všech 16 LED zeleně
-
-Používá se plynulý náběh a doběh (fade in / fade out) stejně jako u klasických LED výstupů.
-
----
-
-# Komunikace
-
-## PC → Arduino
-
-```text
-start
-```
-
-## Arduino → PC
-
-```text
-ok
-finish_a
-finish_b
-race_finished
-```
-
----
-
-# False Start
-
-Během odpočtu je sledována laserová brána.
-
-Pokud jezdec vyjede předčasně:
-
-- vyhlásí se FALSE START
-- spustí se světelná a zvuková signalizace
-- návrat vozidla na start se ignoruje
-
-Vyhodnocení cíle:
-
-### Bez false startu
-
-1. průjezd = odjezd ze startu
-2. průjezd = cíl
-
-### Po false startu
-
-1. průjezd = false start
-2. průjezd = návrat na start
-3. průjezd = cíl
-
----
-
-# Firmware Brána (semafor mega)
-
-### FW 1.0
-- jeden semafor
-
-### FW 1.1
-- dva semafory
-- dvě laserové brány
-
-### FW 1.2
-- odesílání průjezdů do aplikace
-
-### FW 1.3
-- RGB WS2812B pásky
-- opravy false start logiky
-
-### FW 1.4
-- dva RGB pásky (16 LED + 16 LED) https://www.laskakit.cz/8x-inteligentni-rgb-led-neopixel-pasek--ws2812b--5050--5v/
-- piezo SUM
-- ochrana proti držení START tlačítka
-- rozšířená false start logika
-- stabilnější měření kol
-- debounce průjezdu bránou
-
-### FW 1.5
-- režim brány (playoff/laps) příkazy: mode_playoff a mode_laps
-
-# Firmware 7 segmentový displej (nano)
-
-### FW 1.0
-- 7 segmentový LED displej ovládaný Arduino Nano, připojený segmenty přes posuvné registry 74HC
-
-### FW 1.1
-- plynulá kruhová rotace textu bez prázdného restartu
-- zachování mezer v propagačním textu
-- ovládání rychlosti příkazem `SPD`
-
----
-
-# 3D tisk
-
-Semafory se skládají z:
-
-- základny s elektronikou
-- základny bez elektroniky
-- držáků světel
-- průhledných světelných prstenců
-
-Modely jsou připraveny pro 3D tisk.
-
----
-
-# ROBO 2026
-
-Ukázka použití ze soutěže ROBO 2026 – Techmania a SOUE Plzeň
+Ukázka použití ze soutěže ROBO 2026 – Techmania Plzeň
 
 [![](https://github.com/pihrt-com/playoff/blob/main/Example/fin1.jpg?raw=true)](https://github.com/pihrt-com/playoff/blob/main/Example/jpg1.png)
 
@@ -247,21 +74,14 @@ Ukázka použití ze soutěže ROBO 2026 – Techmania a SOUE Plzeň
 
 ---
 
-# Kredity
-
-- Arduino MEGA
-- Python
-- Tkinter
-- Adafruit NeoPixel
-- Martin Pihrt (APP, FW)
-- David Netušil (HW, 3D)
-
----
-
-# Printables
-
+## Printables
 https://www.printables.com/model/1658726-playoff-semaphore-for-robocompetition
 
-# PIHRT.COM
-
+## PIHRT.COM
 https://pihrt.com/clanky/playoff-app-pro-robovehicle
+
+> [!VAROVÁNÍ]
+> **Aktuální verze nejsou opatřeny digitálním podpisem kódu.** Systém Windows SmartScreen proto může u přenositelného (portable) souboru i u instalátoru zobrazit varování. Soubory stahujte výhradně ze sekce [GitHub Releases](https://github.com/pihrt-com/playoff/releases) v tomto repozitáři, ověřte zveřejněný kontrolní součet SHA-256 a program spusťte pouze v případě, že dané verzi důvěřujete. K úplnému vyřešení tohoto problému je zapotřebí certifikát pro podepisování kódu od důvěryhodné autority. I v případě, že je vydavatel nově podepsán, může trvat určitou dobu, než si v systému SmartScreen vybuduje reputaci.
+
+> [!WARNING]
+> **Current releases are not code-signed.** Windows SmartScreen may therefore display a warning for both the portable and the installer. Download only from this repository's [GitHub Releases](https://github.com/pihrt-com/playoff/releases), verify the published SHA-256 checksum, and run it only if you trust that release. A publicly trusted code-signing certificate is required to resolve this properly. Even a newly signed publisher can need time to establish SmartScreen reputation.
